@@ -122,17 +122,28 @@ function handle(msg) {
 const lines = readline.createInterface({ input: process.stdin });
 
 lines.on('line', (line) => {
-  console.error('got: ' + line);
-
+  let message;
   try {
-    const msg = JSON.parse(line);
-    const reply = handle(msg);
-    if (reply) send(reply);
+    message = JSON.parse(line);
   } catch {
     send({
       jsonrpc: '2.0',
       id: null,
       error: { code: -32700, message: 'Parse error' },
     });
+    return;
+  }
+  if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0'
+    || typeof message.method !== 'string') {
+    send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } });
+    return;
+  }
+  try {
+    const reply = handle(message);
+    if (reply) send(reply);
+  } catch {
+    if (message.id !== undefined) {
+      send({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: 'Internal error' } });
+    }
   }
 });

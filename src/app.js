@@ -6,13 +6,15 @@ const { createBookingRepository } = require('./data/bookings');
 const { createAccountService } = require('./services/accounts');
 const { createCatalogService } = require('./services/catalog');
 const { createBookingService } = require('./services/bookings');
+const { createModelSearch } = require('./services/model-search');
 const { createCatalogRouter } = require('./routes/catalog');
 const { createBookingRouter } = require('./routes/bookings');
 
-function createApp(db, { now = Date.now, secureCookies = false, google = null, publicOrigin } = {}) {
+function createApp(db, { now = Date.now, secureCookies = false, google = null, publicOrigin, modelClient = null } = {}) {
   const app = express();
   const accounts = createAccountService(createAccountRepository(db), now);
   const catalog = createCatalogService(createCatalogRepository(db), now);
+  const modelSearch = createModelSearch({ client: modelClient, catalog, now });
   const bookings = createBookingService(createBookingRepository(db), now);
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
   const readCookie = (request, name) =>
@@ -123,7 +125,7 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
       return response.status(401).json({ error: 'Sign in to view the hall catalog.' });
     }
     return next();
-  }, createCatalogRouter(catalog));
+  }, createCatalogRouter(catalog, modelSearch));
   app.use('/api/bookings', createBookingRouter(bookings));
   app.get('/bookings', (request, response) => request.userId
     ? response.render('bookings') : response.redirect('/login'));

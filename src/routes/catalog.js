@@ -1,6 +1,6 @@
 const { Router } = require('express');
 
-function createCatalogRouter(service) {
+function createCatalogRouter(service, modelSearch) {
   const router = Router();
 
   function send(response, result) {
@@ -9,6 +9,13 @@ function createCatalogRouter(service) {
   }
 
   router.get('/', (request, response) => send(response, service.listHalls(request.query)));
+  router.post('/model-search', async (request, response, next) => {
+    try {
+      return response.json(await modelSearch(request.body ?? {}));
+    } catch (error) {
+      return next(error);
+    }
+  });
   router.get('/:id', (request, response) => send(response, service.getHall(request.params.id)));
   router.get('/:id/availability', (request, response) =>
     send(response, service.getAvailability(request.params.id, request.query.date)));

@@ -1,6 +1,7 @@
 const { openDatabase } = require('./data/database');
 const { createApp } = require('./app');
 const { createGoogleProvider } = require('./services/google-oidc');
+const { createModelClient } = require('./services/model-client');
 
 const db = openDatabase(process.env.DATABASE_PATH ?? 'hall-booking.sqlite');
 const port = Number(process.env.PORT ?? 3000);
@@ -12,5 +13,5 @@ const google = createGoogleProvider({
 });
 const publicOrigin = google ? new URL(redirectUri).origin : undefined;
 const app = createApp(db, { secureCookies: process.env.NODE_ENV === 'production'
-  || publicOrigin?.startsWith('https://'), google, publicOrigin });
+  || publicOrigin?.startsWith('https://'), google, publicOrigin, modelClient: createModelClient() });
 app.listen(port, () => console.log(`Hall Booking is listening on port ${port}.`));

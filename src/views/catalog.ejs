@@ -6,6 +6,7 @@
   <title><%= hallId ? 'Hall details' : 'Hall catalog' %> | Hall Booking</title>
   <link rel="stylesheet" href="/assets/styles.css">
   <script src="/assets/catalog.js" defer></script>
+  <% if (!hallId) { %><script src="/assets/model-search.js" defer></script><% } %>
 </head>
 <body>
   <main data-hall-id="<%= hallId %>">
@@ -17,6 +18,24 @@
     </header>
     <h1 id="page-title"><%= hallId ? 'Hall details' : 'Hall catalog' %></h1>
     <p id="hall-description" hidden></p>
+    <% if (!hallId) { %>
+      <section aria-labelledby="model-search-title">
+        <h2 id="model-search-title">Search by description</h2>
+        <form id="model-search" method="post">
+          <label>What kind of hall do you need?
+            <textarea name="description" rows="3" maxlength="300" required
+              aria-describedby="model-search-help"></textarea>
+          </label>
+          <p id="model-search-help">Example: Зала за 30 души с проектор във вторник следобед. Include hall requirements only.</p>
+          <label><span><input name="consent" type="checkbox" required>
+            Send this description to Google to extract search criteria.</span></label>
+          <button type="submit" disabled>Find matching slots</button>
+        </form>
+        <p id="model-status" role="status"></p>
+        <ul id="model-results"></ul>
+        <h2>Manual search</h2>
+      </section>
+    <% } %>
     <form id="filters">
       <label>Date <input name="date" type="date" value="<%= date %>" <%= hallId ? 'required' : '' %>></label>
       <% if (!hallId) { %>

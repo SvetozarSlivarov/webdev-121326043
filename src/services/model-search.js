@@ -1,0 +1,78 @@
+const { isDate, timeZone } = require('./catalog');
+
+const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' });
+const localClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const fields = ['date', 'minCapacity', 'equipment', 'startMinute', 'endMinute'];
+const manual = message => ({ mode: 'manual', message });
+
+function localMinute(instant) {
+  const [hours, minutes] = localClock.format(new Date(instant)).split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function validCriteria(value, referenceDate, equipmentIds) {
+  return value && typeof value === 'object' && Object.keys(value).length === fields.length
+    && fields.every(field => Object.hasOwn(value, field))
+    && isDate(value.date) && value.date >= referenceDate
+    && Number.isSafeInteger(value.minCapacity) && value.minCapacity > 0
+    && Array.isArray(value.equipment) && value.equipment.length <= equipmentIds.size
+    && value.equipment.every(name => equipmentIds.has(name))
+    && Number.isInteger(value.startMinute) && Number.isInteger(value.endMinute)
+    && value.startMinute >= 0 && value.endMinute <= 1440 && value.endMinute > value.startMinute;
+}
+
+async function extractBeforeDeadline(client, input, timeoutMs) {
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('Model search timed out.'));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([client.extract(input, { signal: controller.signal }), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 3000 }) {
+  return async function search({ description, consent }) {
+    if (consent !== true || typeof description !== 'string'
+      || !description.trim() || description.length > 300) {
+      return manual('Enter a description of up to 300 characters and confirm it can be sent, or use manual search.');
+    }
+    if (!client) return manual('Search by description is unavailable. Use the manual filters below.');
+
+    const equipmentIds = new Map(catalog.listEquipment().map(({ id, name }) => [name, id]));
+    const referenceDate = localDate.format(now());
+    let criteria;
+    try {
+      criteria = await extractBeforeDeadline(client, {
+        description: description.trim(), referenceDate, timeZone, equipmentNames: [...equipmentIds.keys()],
+      }, timeoutMs);
+    } catch {
+      return manual('Search by description could not complete. Use the manual filters below.');
+    }
+    if (!validCriteria(criteria, referenceDate, equipmentIds)) {
+      return manual('We could not read reliable search criteria. Use the manual filters below.');
+    }
+
+    const equipment = [...new Set(criteria.equipment)].map(name => String(equipmentIds.get(name)));
+    const { value: { halls } } = catalog.listHalls({ minCapacity: String(criteria.minCapacity), equipment });
+    const matches = halls.flatMap(hall => {
+      const { value } = catalog.getAvailability(String(hall.id), criteria.date);
+      if (!value) return [];
+      const slots = value.slots.filter(slot =>
+        localMinute(slot.startAt) >= criteria.startMinute && localMinute(slot.endAt) <= criteria.endMinute);
+      return slots.length ? [{ hall, slots }] : [];
+    }).sort((a, b) => a.hall.capacity - b.hall.capacity || a.hall.id - b.hall.id);
+
+    return { mode: 'results', criteria: { ...criteria, equipment: [...new Set(criteria.equipment)] }, matches };
+  };
+}
+
+module.exports = { createModelSearch };

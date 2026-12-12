@@ -6,7 +6,7 @@ Read this file at the start of every session. Keep it short and correct; update 
 Hall Booking lets students and lecturers find halls and manage their own reservations. See [SPEC.md](SPEC.md) for the scope and acceptance criteria.
 
 ## Commands
-- Catalog, accounts, Google and booking tests — `node --experimental-sqlite --test test/catalog.test.js test/accounts.test.js test/google.test.js test/bookings.test.js`.
+- Catalog, accounts, Google, booking and model tests — `node --experimental-sqlite --test test/catalog.test.js test/accounts.test.js test/google.test.js test/bookings.test.js test/model-search.test.js`.
 - Catalog installation, startup and HTTP tests — pending Express and EJS setup. The lecture server has no package dependencies.
 - Exercise 2 spec check — `node checks/ex2.mjs`.
 - Exercise 1 MCP conformance check — `node mcp-server/check.mjs -- node mcp-server/server.js`.
@@ -27,7 +27,7 @@ rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL.
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
 ## The model feature
-- The provider is named in exactly one implementation file. The provider adapter and call site are pending.
+- The provider is named in `src/services/model-client.js`. `src/services/model-search.js` validates extracted criteria and checks availability through the catalog service.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.

@@ -52,6 +52,7 @@ const notFound = { ok: false, code: 'not_found', message: 'Hall not found.' };
 
 function createCatalogService(repository, now = Date.now) {
   return {
+    listEquipment: () => repository.listEquipment(),
     listHalls({ minCapacity, equipment, date, startAt, endAt }) {
       if (minCapacity !== undefined && !positiveInteger(minCapacity)) {
         return invalid('Minimum capacity must be a positive whole number.');
@@ -106,4 +107,4 @@ function createCatalogService(repository, now = Date.now) {
   };
 }
 
-module.exports = { createCatalogService, positiveInteger, parseInstant };
+module.exports = { createCatalogService, positiveInteger, parseInstant, isDate, timeZone };
