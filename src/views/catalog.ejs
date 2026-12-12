@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= hallId ? 'Hall details' : 'Hall catalog' %> | Hall Booking</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/catalog.js" defer></script>
+</head>
+<body>
+  <main data-hall-id="<%= hallId %>">
+    <header>
+      <a href="/halls">Hall Booking</a>
+      <a href="/bookings">My bookings</a>
+      <a href="/account">Account</a>
+      <form method="post" action="/logout"><button>Sign out</button></form>
+    </header>
+    <h1 id="page-title"><%= hallId ? 'Hall details' : 'Hall catalog' %></h1>
+    <p id="hall-description" hidden></p>
+    <form id="filters">
+      <label>Date <input name="date" type="date" value="<%= date %>" <%= hallId ? 'required' : '' %>></label>
+      <% if (!hallId) { %>
+        <label>Minimum capacity <input name="minCapacity" type="number" min="1" step="1"></label>
+        <fieldset id="equipment"><legend>Equipment</legend></fieldset>
+      <% } %>
+      <button><%= hallId ? 'Show free times' : 'Find halls' %></button>
+    </form>
+    <p id="status" role="status">Loading…</p>
+    <p id="booking-status" role="status"></p>
+    <ul id="results"></ul>
+    <noscript>Enable JavaScript to search and view hall availability.</noscript>
+  </main>
+</body>
+</html>

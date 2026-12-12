@@ -1,61 +1,125 @@
-# <Project name>
-
-<!-- Exercise 2. Write the non-goals first. Every acceptance criterion must be checkable in under a minute.
-     Keep these headings exactly as they are: the self-checks look for them by name.
-     The full target is on the course site under Resources → The course project. -->
+# Hall Booking
 
 ## Project option
-<!-- One line: lab booking, study groups, club events, or the own project the lecturer approved. -->
+
+Платформа за резервация на зали, по сценария lab booking. Статус на темата: неизвестен. `PROJECT_BRIEF.md` липсва в работното дърво и в наличната Git история, затова обхватът по-долу е предложение.
 
 ## Goals
 
+- Студенти и преподаватели намират свободна зала по интервал, минимален капацитет и необходимо оборудване.
+- Влезли потребители резервират зала, виждат своите резервации и могат да отменят бъдеща резервация.
+
 ## Non-goals
+
+- Плащания, фактури и ценообразуване.
+- Повтарящи се резервации, списъци с чакащи и одобрение от служител.
+- Административен интерфейс за редактиране на каталога, който първоначално се зарежда с тестови данни.
+- Синхронизация с външни календари и изпращане на напомняния.
 
 ## Constraints
 
+- Гостът вижда екраните за регистрация и вход. Влезлите студенти и преподаватели имат еднакви права и управляват само собствените си резервации.
+- Потребителят вижда часове в `Europe/Sofia`. Клиентът изпраща часове с явен UTC offset, а базата съхранява UTC. Началото трябва да е в бъдещето и краят да е след началото.
+- Търсенето връща зали с достатъчен капацитет и с всички избрани видове оборудване. Каталогът представя оборудване, налично в залата, без самостоятелни резервации за него.
+- За първия каталог предлагаме едночасови слотове от 08:00 до 20:00 местно време. Филтърът по дата показва зали с поне един бъдещ свободен слот, а изричният интервал през REST се проверява по зададените начална и крайна дата и час.
+- Тестовете използват отделна тестова база и заместители на Google и моделния клиент. Покритието е 100% за слоя с услуги и 80% общо.
+
+## Data model
+
+| Entity | Fields and rules |
+| --- | --- |
+| `User` | `id`, уникален нормализиран `email`, незадължителен `passwordHash`. |
+| `ExternalIdentity` | `userId` към `User`, `provider`, `subject`. Двойката `(provider, subject)` е уникална. |
+| `Session` | `idHash`, `userId` към `User`, `expiresAt`. |
+| `Hall` | `id`, `name`, `location`, положителен `capacity`. |
+| `Equipment` | `id`, уникален `name`. |
+| `HallEquipment` | `hallId` към `Hall`, `equipmentId` към `Equipment`. Съставният първичен ключ предотвратява дублиране на двойката. |
+| `Booking` | `id`, `hallId` към `Hall`, `userId` към `User`, `startAt`, `endAt`, `status` със стойности `confirmed` и `cancelled`. |
+
+`Hall` ↔ `Equipment` е връзка много към много чрез `HallEquipment`. Една зала може да има проектор и бяла дъска, а един вид оборудване може да присъства в няколко зали.
+
+Две потвърдени резервации за една зала се застъпват, когато `existing.startAt < requested.endAt && requested.startAt < existing.endAt`. Интервалите са полуотворени `[startAt, endAt)`. Резервация от 10:00 до 11:00 допуска следваща от 11:00. Отменените резервации освобождават интервала. Миграция `004_booking_conflicts.sql` налага правилото с `BEFORE INSERT` и `BEFORE UPDATE` тригери. Създаването започва с `BEGIN IMMEDIATE`. При застъпване тригерът прекратява записа и HTTP връща `409`.
+
 ## The model feature
-<!-- Which model, which modality, and what it does for a user.
-     Name three things or the check fails: the input it receives, the output it produces,
-     and what happens when the model is slow, rate-limited or wrong. -->
-- Model:
-- Input:
-- Output:
-- When it fails:
+
+- Model: предложен е текстов модел Gemini Flash, с конкретен model ID в конфигурацията на адаптера.
+- Input: потребителят потвърждава час и въвежда брой хора и нужди. Към модела се подават само структурирани стойности от формата и данни от каталога за свободните кандидати, включително ID, капацитет и оборудване.
+- Output: подредени `hallIds` като предложения. Услугата проверява формата, премахва дубликати и сверява всеки ID с актуалната наличност и филтрите. Интерфейсът показва данните за залата от базата. Потребителят сам потвърждава резервацията.
+- Fallback: при timeout след 3 секунди, rate limit, грешен формат или липса на валидна препоръка услугата подрежда текущите кандидати по най-малък достатъчен капацитет, после по ID. Интерфейсът показва, че е използвано стандартно подреждане. При липса на кандидати показва празен резултат.
 
 ## Auth
-<!-- Local sign-in plus at least one provider. Say how an account signing in both ways stays one account. -->
-- Local:
-- Provider:
-- Linking:
+
+- Local password: регистрация и вход с имейл и парола. В базата се записва `passwordHash`, получен със `scrypt` и уникална случайна сол. При успешен вход сървърът издава сесия с изтичане чрез `HttpOnly`, `SameSite=Lax` cookie и `Secure` в HTTPS среда.
+- Provider: Google OpenID Connect. Сървърът проверява `state`, `nonce`, подписа и claims на ID token, включително издател, аудитория, срок и `email_verified`. Постоянният идентификатор за вход е Google `sub`.
+- Configuration: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` и `GOOGLE_REDIRECT_URI`. URI трябва да съвпада с разрешения callback в Google и да завършва на `/auth/google/callback`.
+- Account linking: ако Google `sub` вече е свързан, входът използва същия `User`. При съвпадащ имейл без връзка потребителят първо влиза в съществуващия профил, потвърждава самоличността си и изрично свързва Google. При нов потвърден имейл се създава профил с външна самоличност. Потребител, започнал с Google, може след повторно удостоверяване да зададе парола към същия профил.
 
 ## MCP tools
-<!-- At least three tools your own MCP server exposes over this project's data.
-     Each tool calls the same service functions the HTTP API calls, so the same rules apply.
-     A description shorter than 20 characters is not a description. -->
+
+Таблицата описва планираните инструменти за резервации. MCP адаптерът валидира непрозрачен токен с изтичане, обвързан с потребител. Услугата получава идентичността от адаптера и прилага същите правила като при HTTP.
+
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
-|  |  |  |
+| `list_available_halls` | Намира свободни зали за интервал, минимален капацитет и списък с оборудване чрез `listAvailableHalls`. | Удостоверен потребител |
+| `create_booking` | Заявява резервация за избрана зала и интервал от името на текущия потребител чрез `createBooking`. | Удостоверен потребител |
+| `list_my_bookings` | Връща потвърдените и отменените резервации на текущия потребител чрез `listMyBookings`. | Удостоверен потребител, само за собствени резервации |
 
 ## UI
-<!-- Stack, and the three or more screens. The graded checklist lives in docs/UI.md. -->
+
+Планирани са HTML шаблони с EJS, CSS и малко JavaScript за проверка на наличност и показване на предложения. Екраните са вход и регистрация, каталог с филтри, детайли на зала с потвърждение и `My bookings` с отмяна. Основният поток работи с клавиатура и следва `docs/UI.md`.
+
+Основен сценарий: потребителят влиза, избира интервал, капацитет и оборудване, преглежда наличните зали и по желание иска препоръка. Избира зала и потвърждава. При успех вижда резервацията в `My bookings`. Ако междувременно залата е заета, вижда съобщение за конфликт и може да избере друга.
 
 ## Architecture
-<!-- Exercise 3. One request traced through every layer, naming the file for each one,
-     plus one place where your own code does not match this layering. -->
+
+Стек: Node.js 22, Express, EJS, SQLite и `node:test`. Един процес обслужва страниците и HTTP API. SQLite пази данните във файл върху постоянен том при deployment с една инстанция. Използва се вграденият `node:sqlite`. Наличният Node.js шаблон дава runtime, проверки и stdio MCP сървър за лекции. Курсовият CI има Node.js път за тестове и покритие.
+
+Каталог: `src/public/catalog.js` заявява `GET /api/halls/1/availability?date=2027-01-15`. `src/app.js` проверява сесията, а `src/routes/catalog.js` извиква `getAvailability` в `src/services/catalog.js`. Услугата построява слотовете по местно време и прилага правилото за застъпване върху потвърдените резервации, прочетени от SQLite чрез `src/data/catalog.js`. Номерираните миграции са в `src/data/migrations/`.
+
+Път на `POST /api/bookings`: `src/app.js` извлича потребителя от сесията. `src/routes/bookings.js` преобразува резултата до HTTP статус. `src/services/bookings.js` валидира интервала и проверява собствеността при отмяна. `src/data/bookings.js` извършва транзакцията в SQLite. `mcp-server/server.js` ще подава удостоверения потребител към същата услуга. Текущият сървър за лекции зарежда `lectures.json` в самия адаптер, което се различава от планираното разделение на слоевете.
 
 ## Acceptance criteria
-<!-- Every criterion carries an id. A test proves it by naming that id in its title, for example
-     test('AC-3 a booking that overlaps another is refused with 409', ...).
-     Say who acts, what they see, and what must be true in the database. -->
-- [AC-1] <example> A member who signs up for an event with no free places sees "This event is full", and no new row appears in `registrations`.
 
-### Slice 1: sign-in and <list screen>
+### Slice 1: sign-in and hall list
+
+- [AC-1] При регистрация и вход с правилна парола потребителят вижда каталога. Базата съдържа един `User` с хеш и активна сесия.
+- [AC-2] При вход с грешна парола формата показва обща грешка и базата запазва същия брой сесии.
+- [AC-3] Потребител, влязъл с парола, свързва Google и след това влиза през Google. И двата входа сочат към същия `User` и базата съдържа една `ExternalIdentity` за съответния `sub`.
+- [AC-4] При търсене за 20 места с проектор и бяла дъска потребителят вижда само свободните зали с достатъчен капацитет и с двата записа в `HallEquipment`. Търсенето запазва броя на резервациите.
+- [AC-14] Влезлият потребител може да отвори зала от каталога и да види записаните ѝ местоположение, капацитет и оборудване.
+- [AC-15] При избрана дата и минимален капацитет каталогът показва зали с поне един бъдещ свободен час. Детайлите показват свободните часове по `Europe/Sofia`, като отменените резервации освобождават слота и търсенето запазва броя записи.
+- [AC-16] Невалиден филтър за дата или капацитет връща `400`, а валидно ID на несъществуваща зала връща `404`.
+
+### Slice 2: bookings
+
+- [AC-5] Потвърждение на свободен интервал връща `201` и показва резервацията в `My bookings`. Базата съдържа точно един нов `confirmed` запис за залата и потребителя.
+- [AC-6] При две едновременни застъпващи се заявки за свободна зала точно едната връща `201`, другата връща `409`, а в базата има един нов `confirmed` запис.
+- [AC-7] При потвърдена резервация до 11:00 заявка за същата зала от 11:00 връща `201`. В базата има две съседни резервации.
+- [AC-8] Заявка с край, равен на началото, връща `400`. UI показва грешка за интервала и броят на резервациите остава същият.
+- [AC-9] Опит на друг потребител да отмени резервация връща `404` и оставя статуса `confirmed`. Отмяната от собственика променя статуса на `cancelled` и търсенето отново показва залата за този интервал.
+- [AC-17] Създаване, преглед или отмяна на резервация без валидна сесия връща `401`, без да променя резервациите в базата.
+
+### Slice 3: model and MCP
+
+- [AC-10] Ако тестовият модел предложи ID на свободна и ID на заета зала, потребителят вижда само валидната препоръка и в базата няма нова резервация.
+- [AC-11] При симулирано изтичане на времето за моделна заявка екранът обозначава стандартното подреждане по капацитет и ID и позволява ръчен избор. Базата запазва броя на резервациите.
+- [AC-12] Удостоверен MCP клиент вижда същите свободни зали като през HTTP. Ако през HTTP се резервира една от тях, следващото застъпващо се `create_booking` връща конфликт и в базата остава само HTTP резервацията.
+- [AC-13] `list_my_bookings` връща само записите на удостоверения потребител. При липса на удостоверяване MCP заявката получава грешка. И двете извиквания оставят базата без промени.
 
 ## Traceability
-<!-- Filled in from Exercise 3 onward: each AC id, and the test that names it. -->
-| Criterion | Test |
+
+| Criteria | Test files |
 | --- | --- |
-| AC-1 |  |
+| AC-1, AC-2 | `test/accounts.test.js`, `test/http.test.js` |
+| AC-3 | `test/google.test.js` |
+| AC-4 | `test/catalog.test.js` |
+| AC-5–AC-9, AC-17 | `test/bookings.test.js`, `test/http.test.js` |
+| AC-14, AC-15, AC-16 | `test/catalog.test.js`, `test/http.test.js` |
+
+Тестовете за модела и MCP за резервации предстоят.
 
 ## Spec vs result
-<!-- After the agent builds the slice: which criteria passed, which it missed or reinterpreted, and what you changed in this spec because of it. -->
+
+Проверено за Exercise 1: `npm run mcp` стартира сървъра за лекции, а `node mcp-server/check.mjs -- node mcp-server/server.js` минава 12/12 проверки за JSON-RPC и инструментите `find_lecture` и `list_lectures`.
+
+Каталог и резервации: добавени са SQLite миграции, демо зали, общи сесии за парола и Google, REST маршрути и EJS екрани. Тестовете на услугите, паралелните записи в SQLite и Google адаптера с тестови отговори минават. HTTP проверките изискват Express и EJS. Реален Google вход не е проверен. Моделната интеграция и MCP инструментите за резервации предстоят. `course.json` сочи към сървъра за лекции, а `liveUrl` е празен.

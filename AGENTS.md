@@ -3,23 +3,21 @@
 Read this file at the start of every session. Keep it short and correct; update it when the project changes.
 
 ## Project
-<!-- One or two sentences: what the app does and for whom. Link SPEC.md. -->
-See `SPEC.md` for goals, non-goals and acceptance criteria.
+Hall Booking lets students and lecturers find halls and manage their own reservations. See [SPEC.md](SPEC.md) for the scope and acceptance criteria.
 
 ## Commands
-<!-- How to install, run, test. Keep these exact and working. -->
-- Install: 
-- Run: 
-- Test: 
-- Coverage: 
-- MCP server: 
+- Catalog, accounts, Google and booking tests — `node --experimental-sqlite --test test/catalog.test.js test/accounts.test.js test/google.test.js test/bookings.test.js`.
+- Catalog installation, startup and HTTP tests — pending Express and EJS setup. The lecture server has no package dependencies.
+- Exercise 2 spec check — `node checks/ex2.mjs`.
+- Exercise 1 MCP conformance check — `node mcp-server/check.mjs -- node mcp-server/server.js`.
+- MCP server for lectures — `npm run mcp`.
+- The full coverage gate and booking MCP tools are pending.
 
 ## Conventions
-<!-- Folder layout, naming, where business rules live, how errors are returned to the client. -->
+Use English for code and identifiers. The application uses `src/routes/`, `src/services/` and `src/data/`. Services return domain outcomes. HTTP routes map those outcomes to status codes and readable messages. SQLite migrations run in order from `src/data/migrations/`.
 
 ## Layers
-<!-- Fill in the file or folder for each layer. -->
-Requests arrive two ways and both end in the same place:
+The planned booking application has two entry points:
 
 - HTTP route handler → service → data access → database
 - MCP tool → **the same service** → data access → database
@@ -29,8 +27,7 @@ rules and knows nothing about HTTP or about MCP. Only the data layer writes SQL.
 that talks to the database directly is a second, unguarded way into your data: never add one.
 
 ## The model feature
-<!-- Provider, env var, and the call site. -->
-- The provider is named in exactly one file: 
+- The provider is named in exactly one implementation file. The provider adapter and call site are pending.
 - The key comes from an environment variable and is never committed or logged.
 - Every call has a timeout and a deterministic fallback, so the app still works when the provider is down or rate-limited.
 - The model's output is re-checked against real data before anything is saved or shown.
@@ -38,9 +35,9 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The MCP server
 <!-- Where it lives and how it authenticates. -->
-- Lives in `mcp-server/`, grew out of Exercise 1.
-- Every tool calls a service function; none touches the data layer or the database directly.
-- It carries a user, and enforces exactly the same authorization rules as the HTTP API.
+- Lives in `mcp-server/`. Exercise 1 currently serves lecture data over stdio.
+- Every booking tool calls a service function. Direct access to the data layer or database is prohibited.
+- Booking tools carry a user and enforce exactly the same authorization rules as the HTTP API.
 - Adding a tool means adding a row to the table in `SPEC.md` too.
 
 ## Tests and coverage

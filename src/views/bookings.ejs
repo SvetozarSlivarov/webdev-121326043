@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My bookings | Hall Booking</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/bookings.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="/halls">Hall catalog</a>
+      <a href="/account">Account</a>
+      <form method="post" action="/logout"><button>Sign out</button></form>
+    </header>
+    <h1>My bookings</h1>
+    <p id="status" role="status">Loading…</p>
+    <p id="action-status" role="status"></p>
+    <ul id="results"></ul>
+  </main>
+</body>
+</html>

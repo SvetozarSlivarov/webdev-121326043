@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account | Hall Booking</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <main>
+    <a href="/halls">Hall catalog</a>
+    <h1>Account</h1>
+    <% if (error) { %><p role="alert"><%= error %></p><% } %>
+    <% if (settings.linked) { %>
+      <p>Google is linked.</p>
+    <% } else if (googleEnabled) { %>
+      <form method="post" action="/auth/google/link">
+        <label>Current password <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+        <button>Link Google</button>
+      </form>
+    <% } %>
+    <% if (settings.hasPassword) { %>
+      <p>Password sign-in is enabled.</p>
+    <% } else if (settings.canSetPassword) { %>
+      <form method="post" action="/account/password">
+        <label>New password
+          <input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+        </label>
+        <button>Set password</button>
+      </form>
+    <% } else if (settings.linked && googleEnabled) { %>
+      <form method="post" action="/auth/google/password"><button>Confirm with Google to set a password</button></form>
+    <% } %>
+  </main>
+</body>
+</html>
