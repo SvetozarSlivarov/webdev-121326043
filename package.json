@@ -3,6 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "mcp": "node mcp-server/server.js"
+    "start": "node --experimental-sqlite src/server.js",
+    "test": "node --experimental-sqlite --test",
+    "coverage": "npm run coverage:services && npm run coverage:overall",
+    "coverage:services": "node --experimental-sqlite --test --experimental-test-coverage --test-coverage-include=\"src/services/**\" --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100",
+    "coverage:overall": "node --experimental-sqlite --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=80",
+    "mcp": "node --experimental-sqlite mcp-server/server.js"
+  },
+  "dependencies": {
+    "ejs": "^7.0.2",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

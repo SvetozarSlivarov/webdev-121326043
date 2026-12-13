@@ -6,18 +6,20 @@ Read this file at the start of every session. Keep it short and correct; update 
 Hall Booking lets students and lecturers find halls and manage their own reservations. See [SPEC.md](SPEC.md) for the scope and acceptance criteria.
 
 ## Commands
-- Catalog, accounts, Google, booking and model tests — `node --experimental-sqlite --test test/catalog.test.js test/accounts.test.js test/google.test.js test/bookings.test.js test/model-search.test.js`.
-- Catalog installation, startup and HTTP tests — pending Express and EJS setup. The lecture server has no package dependencies.
+- Install and start with `npm ci` and `npm start`.
+- Automated tests including HTTP and MCP — `npm test`.
+- CI coverage gates — `npm run coverage`.
+- Browser audit with installed Chrome — `node --experimental-sqlite scripts/check-browser.js`.
+- Local production and migration smoke test — `node --experimental-sqlite scripts/check-production.js`.
 - Exercise 2 spec check — `node checks/ex2.mjs`.
 - Exercise 1 MCP conformance check — `node mcp-server/check.mjs -- node mcp-server/server.js`.
-- MCP server for lectures — `npm run mcp`.
-- The full coverage gate and booking MCP tools are pending.
+- MCP server — `npm run --silent mcp`.
 
 ## Conventions
 Use English for code and identifiers. The application uses `src/routes/`, `src/services/` and `src/data/`. Services return domain outcomes. HTTP routes map those outcomes to status codes and readable messages. SQLite migrations run in order from `src/data/migrations/`.
 
 ## Layers
-The planned booking application has two entry points:
+The booking application has two entry points:
 
 - HTTP route handler → service → data access → database
 - MCP tool → **the same service** → data access → database
@@ -35,9 +37,9 @@ that talks to the database directly is a second, unguarded way into your data: n
 
 ## The MCP server
 <!-- Where it lives and how it authenticates. -->
-- Lives in `mcp-server/`. Exercise 1 currently serves lecture data over stdio.
+- Lives in `mcp-server/`. Lecture and booking tools use stdio.
 - Every booking tool calls a service function. Direct access to the data layer or database is prohibited.
-- Booking tools carry a user and enforce exactly the same authorization rules as the HTTP API.
+- Booking tools use the ordinary app session from `HALL_SESSION_TOKEN` and the same database as HTTP.
 - Adding a tool means adding a row to the table in `SPEC.md` too.
 
 ## Tests and coverage

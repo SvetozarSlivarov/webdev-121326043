@@ -14,4 +14,6 @@ const google = createGoogleProvider({
 const publicOrigin = google ? new URL(redirectUri).origin : undefined;
 const app = createApp(db, { secureCookies: process.env.NODE_ENV === 'production'
   || publicOrigin?.startsWith('https://'), google, publicOrigin, modelClient: createModelClient() });
-app.listen(port, () => console.log(`Hall Booking is listening on port ${port}.`));
+const server = app.listen(port, () => {
+  console.log(`Hall Booking is listening on port ${server.address().port}.`);
+});

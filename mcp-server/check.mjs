@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { resolveCommand } from '../checks/command.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const command = process.argv.slice(process.argv.indexOf('--') + 1);
@@ -24,7 +25,8 @@ const steps = readFileSync(join(here, 'messages.jsonl'), 'utf8')
   .filter((line) => line.trim() && !line.startsWith('//'))
   .map((line) => JSON.parse(line));
 
-const child = spawn(command[0], command.slice(1), { stdio: ['pipe', 'pipe', 'pipe'] });
+const [executable, args] = resolveCommand(command[0], command.slice(1));
+const child = spawn(executable, args, { stdio: ['pipe', 'pipe', 'pipe'] });
 child.on('error', (error) => {
   console.error(`Could not start your server: ${error.message}`);
   process.exit(2);

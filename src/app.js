@@ -1,21 +1,14 @@
 const express = require('express');
 const { join } = require('node:path');
-const { createAccountRepository } = require('./data/accounts');
-const { createCatalogRepository } = require('./data/catalog');
-const { createBookingRepository } = require('./data/bookings');
-const { createAccountService } = require('./services/accounts');
-const { createCatalogService } = require('./services/catalog');
-const { createBookingService } = require('./services/bookings');
+const { createServices } = require('./application');
 const { createModelSearch } = require('./services/model-search');
 const { createCatalogRouter } = require('./routes/catalog');
 const { createBookingRouter } = require('./routes/bookings');
 
 function createApp(db, { now = Date.now, secureCookies = false, google = null, publicOrigin, modelClient = null } = {}) {
   const app = express();
-  const accounts = createAccountService(createAccountRepository(db), now);
-  const catalog = createCatalogService(createCatalogRepository(db), now);
+  const { accounts, catalog, bookings } = createServices(db, now);
   const modelSearch = createModelSearch({ client: modelClient, catalog, now });
-  const bookings = createBookingService(createBookingRepository(db), now);
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
   const readCookie = (request, name) =>
     request.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})(?:;|$)`))?.[1];
@@ -120,6 +113,7 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
     response.redirect(303, '/login');
   });
   app.get('/', (request, response) => response.redirect('/halls'));
+  app.get('/health', (request, response) => response.json({ status: 'ok' }));
   app.use('/api/halls', (request, response, next) => {
     if (!request.userId) {
       return response.status(401).json({ error: 'Sign in to view the hall catalog.' });

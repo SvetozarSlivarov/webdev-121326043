@@ -1,6 +1,10 @@
 const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
+const { bookingTools, runBookingTool } = require('./booking-tools');
+
+const sessionToken = process.env.HALL_SESSION_TOKEN;
+let services;
 
 const lectures = JSON.parse(
   fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'),
@@ -46,6 +50,7 @@ const tools = [
       properties: {},
     },
   },
+  ...bookingTools,
 ];
 
 function handle(msg) {
@@ -101,6 +106,21 @@ function handle(msg) {
       );
     }
 
+    const tool = bookingTools.find(item => item.name === name);
+    if (tool) {
+      try {
+        if (sessionToken && !services) {
+          const { openApplication } = require('../src/application');
+          services = openApplication(process.env.DATABASE_PATH ?? 'hall-booking.sqlite');
+        }
+        const result = runBookingTool(tool, args, services, sessionToken);
+        const content = result.ok ? result.value : { code: result.code, message: result.message };
+        return textResult(msg.id, JSON.stringify(content), !result.ok);
+      } catch {
+        return textResult(msg.id, 'The booking tool could not complete the request.', true);
+      }
+    }
+
     return {
       jsonrpc: '2.0',
       id: msg.id,
@@ -120,6 +140,7 @@ function handle(msg) {
 }
 
 const lines = readline.createInterface({ input: process.stdin });
+lines.on('close', () => services?.close());
 
 lines.on('line', (line) => {
   let message;

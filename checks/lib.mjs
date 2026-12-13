@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { resolveCommand } from './command.mjs';
 
 export const results = [];
 export const check = (name, ok, detail = '') => results.push({ name, ok: Boolean(ok), detail });
@@ -132,7 +133,8 @@ export const acceptanceIds = (spec) => {
 /** run a command and report what happened, instead of throwing */
 export const run = (cmd, args, { timeout = 180_000, cwd = '.' } = {}) => {
   try {
-    const out = execFileSync(cmd, args, { encoding: 'utf8', stdio: 'pipe', timeout, cwd, shell: false });
+    const [executable, parameters] = resolveCommand(cmd, args);
+    const out = execFileSync(executable, parameters, { encoding: 'utf8', stdio: 'pipe', timeout, cwd, shell: false });
     return { code: 0, out };
   } catch (error) {
     return { code: error.status ?? 1, out: `${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message) };

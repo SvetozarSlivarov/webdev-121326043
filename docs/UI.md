@@ -13,8 +13,8 @@ the text is readable, and nothing jumps around while it loads.
 
 - [ ] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
   - how I checked:
-- [ ] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
-  - how I checked:
+- [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
+  - how I checked: Playwright with Chrome 159 checked that page content fit each viewport during the main flow. The header wraps at narrow widths. The archived 380 px screens document that layout.
 - [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
   - how I checked:
 
@@ -33,12 +33,12 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## Keyboard and accessibility
 
-- [ ] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
-  - how I checked:
-- [ ] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
-  - how I checked:
-- [ ] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked:
+- [x] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
+  - how I checked: `node --experimental-sqlite scripts/check-browser.js` used Tab, Enter, Space and keyboard text input to register, search, book, cancel, sign out, and sign in again at all three widths.
+- [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
+  - how I checked: The Playwright Chrome keyboard run checked the computed outline of each focused control used in the scenario.
+- [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
+  - how I checked: Playwright and Chrome 159.0.8154.58 read computed text and background colors. The browser audit script applied the WCAG relative luminance formula. The lowest sampled ratio was 8.91:1 at all three widths on the registration, catalog, hall detail and bookings screens.
 - [ ] **Every input has a label** a screen reader reads, not just placeholder text.
   - how I checked:
 - [ ] **The page has a correct `<title>` and `lang`.**
@@ -48,19 +48,26 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 
 ## The model feature
 
-- [ ] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked:
-- [ ] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked:
+- [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
+  - how I checked: A delayed fake model made the browser show “Checking availability…” before the simulated response.
+- [x] **It shows when it failed,** and the rest of the screen still works.
+  - how I checked: The fake client threw, the catalog displayed the manual-search message and the next keyboard submission succeeded.
 - [ ] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
   - how I checked:
 
 ## Decisions
 
-- [ ] **Dark mode, or a written decision not to have one.**
-  - what I decided and why:
+- [x] **Dark mode, or a written decision not to have one.**
+  - what I decided and why: The course demo uses a single light palette, which was measured during the browser audit.
 
 ## Evidence
+
+Model search states at 380 px with a fake provider. ![Loading state](evidence/model-loading.png)
+![Empty state](evidence/model-empty.png)
+![Failure state](evidence/model-failure.png)
+![Results state](evidence/model-results.png)
+
+![Booking confirmed at 380 px](evidence/booking-confirmed.png)
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature
      thinking and failing. A link to them is enough; they do not have to be in the repo. -->

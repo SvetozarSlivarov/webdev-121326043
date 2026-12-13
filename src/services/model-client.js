@@ -38,7 +38,11 @@ function createModelClient({
       if (candidate?.finishReason !== 'STOP') throw new Error('Model response incomplete.');
       const text = candidate.content?.parts?.filter(part => !part.thought)
         .map(part => part.text ?? '').join('');
-      return JSON.parse(text);
+      try {
+        return JSON.parse(text);
+      } catch {
+        return null;
+      }
     },
   };
 }

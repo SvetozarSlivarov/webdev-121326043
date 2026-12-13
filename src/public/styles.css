@@ -16,6 +16,7 @@ main {
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -34,7 +35,7 @@ input, button { font: inherit; }
 input:not([type="checkbox"]), button { box-sizing: border-box; min-height: 44px; padding: .5rem; }
 input:not([type="checkbox"]) { max-width: 100%; }
 button { background: #154e70; color: white; border: 0; border-radius: .35rem; cursor: pointer; }
-a { color: #154e70; }
+a { color: #154e70; overflow-wrap: anywhere; }
 textarea { box-sizing: border-box; max-width: 100%; font: inherit; padding: .5rem; }
 :focus-visible { outline: 3px solid #225f99; outline-offset: 3px; }
 li { margin-block: .5rem; }

@@ -55,6 +55,25 @@ test('AC-10 a valid search with zero available matches returns an empty result',
   assert.deepEqual((await search(request)).matches, []);
 });
 
+test('AC-10 matching halls are sorted by capacity and ID and slots disappearing from the search are omitted', async t => {
+  const { db, search } = setup(t, { extract: async () => ({ ...criteria, minCapacity: 1 }) });
+  db.exec(`
+    INSERT INTO halls VALUES (4, 'Another Hall', 'Building C', 32);
+    INSERT INTO hall_equipment VALUES (4, 1);
+    INSERT INTO users (id, email) VALUES (1, 'slots@example.test');
+  `);
+  db.prepare('INSERT INTO bookings (hall_id, user_id, start_at, end_at, status) VALUES (2, 1, ?, ?, ?)')
+    .run(Date.parse('2027-01-19T12:00:00+02:00'), Date.parse('2027-01-19T18:00:00+02:00'), 'confirmed');
+  assert.deepEqual((await search(request)).matches.map(match => match.hall.id), [3, 1, 4]);
+  const unavailable = createModelSearch({
+    client: { extract: async () => criteria },
+    catalog: { listEquipment: () => [{ id: 1, name: 'Projector' }],
+      listHalls: () => ({ value: { halls: [{ id: 1 }] } }), getAvailability: () => ({ ok: false }) },
+    now,
+  });
+  assert.deepEqual((await unavailable(request)).matches, []);
+});
+
 test('AC-11 timeout aborts the fake client and manual catalog remains available', async t => {
   let observedSignal;
   const { search, catalog, bookingCount } = setup(t, {
@@ -117,4 +136,17 @@ test('AC-10 the adapter sends the documented input and parses JSON without a rea
     },
   });
   assert.deepEqual(await client.extract(input, { signal: new AbortController().signal }), criteria);
+});
+
+test('AC-11 provider output that is incomplete, missing or invalid never becomes criteria', async () => {
+  const input = { description };
+  let payload = {};
+  const client = createModelClient({
+    apiKey: 'test-placeholder',
+    fetchResponse: async () => new Response(JSON.stringify(payload)),
+  });
+  const extract = () => client.extract(input, { signal: new AbortController().signal });
+  await assert.rejects(extract, /response incomplete/);
+  payload = { candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true }, {}, { text: 'not JSON' }] } }] };
+  assert.equal(await extract(), null);
 });
