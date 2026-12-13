@@ -52,6 +52,28 @@ async function contrastAndWidth(page, width) {
   return measured.contrast;
 }
 
+async function checkPage(page, title) {
+  assert.equal(await page.title(), `${title} | Hall Booking`);
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+  const tree = await page.locator('main').ariaSnapshot();
+  for (const control of await page.locator('input, textarea, select').all()) {
+    if (!await control.isVisible()) continue;
+    const label = await control.evaluate(input => [...input.labels].map(item => item.textContent.trim()).join(' '));
+    assert.ok(label, 'Every visible input needs an explicit label');
+    assert.equal(await page.getByLabel(label, { exact: true }).count(), 1);
+    assert.ok(tree.includes(label.replace(/\s+/g, ' ')), `Missing accessibility-tree label: ${label}`);
+  }
+  const smallTargets = await page.locator('a[href], button, input, textarea, select').evaluateAll(elements =>
+    elements.filter(element => element.getClientRects().length && !element.disabled).flatMap(element => {
+      const target = element.matches('input[type=checkbox]') ? element.labels[0] : element;
+      const { width, height } = target.getBoundingClientRect();
+      return width >= 44 && height >= 44 ? [] : [element.outerHTML];
+    }));
+  assert.deepEqual(smallTargets, []);
+  const shifts = await page.evaluate(() => window.initialLayoutShift);
+  assert.ok(shifts < 0.1, `Unexpected load layout shift on ${title}: ${shifts}`);
+}
+
 async function run(browser, url, width) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'en-US' });
   await page.clock.setFixedTime(new Date(now()));
@@ -59,6 +81,14 @@ async function run(browser, url, width) {
   const contrast = [];
   const errors = [];
   const resources = [];
+  await page.addInitScript(() => {
+    window.initialLayoutShift = 0;
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        if (!entry.hadRecentInput) window.initialLayoutShift += entry.value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('requestfinished', request => {
     const path = new URL(request.url()).pathname;
@@ -68,6 +98,7 @@ async function run(browser, url, width) {
   });
   try {
     await page.goto(`${url}/register`);
+    await checkPage(page, 'Register');
     contrast.push(await contrastAndWidth(page, width));
     await tabTo(page, 'input[name=email]');
     await page.keyboard.type(`width-${width}@example.test`);
@@ -77,6 +108,7 @@ async function run(browser, url, width) {
     await page.keyboard.press('Enter');
     await page.waitForURL('**/halls');
     await page.getByText('3 halls found.').waitFor();
+    await checkPage(page, 'Hall catalog');
     contrast.push(await contrastAndWidth(page, width));
     if (width === 380) {
       const start = resources.find(([path]) => path === '/halls')[1];
@@ -106,12 +138,14 @@ async function run(browser, url, width) {
     await tabTo(page, '#model-search button');
     await page.keyboard.press('Enter');
     await page.locator('#model-results a').waitFor();
+    await page.getByText(/^Suggested criteria:.*verified against the booking database/).waitFor();
     if (width === 380) await page.screenshot({ path: `${evidence}/model-results.png` });
     await tabTo(page, '#model-results a');
     await page.keyboard.press('Enter');
     await page.waitForURL(`**/halls/1?date=${testDate}`);
     const firstSlot = page.locator('#results button').first();
     await firstSlot.waitFor();
+    await checkPage(page, 'Hall details');
     contrast.push(await contrastAndWidth(page, width));
     await tabTo(page, '#results li:first-child button');
     await page.keyboard.press('Enter');
@@ -121,6 +155,7 @@ async function run(browser, url, width) {
     await tabTo(page, 'a[href="/bookings"]');
     await page.keyboard.press('Enter');
     await page.getByRole('button', { name: 'Cancel booking' }).waitFor();
+    await checkPage(page, 'My bookings');
     contrast.push(await contrastAndWidth(page, width));
     await tabTo(page, '#results button');
     await page.keyboard.press('Enter');
@@ -128,6 +163,7 @@ async function run(browser, url, width) {
     await tabTo(page, 'form[action="/logout"] button');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/login');
+    await checkPage(page, 'Sign in');
     await tabTo(page, 'input[name=email]');
     await page.keyboard.type(`width-${width}@example.test`);
     await tabTo(page, 'input[name=password]');
@@ -140,6 +176,53 @@ async function run(browser, url, width) {
     await page.waitForURL('**/login');
     assert.deepEqual(errors, []);
     console.log(`${width}px: keyboard flow passed, no horizontal overflow, text contrast ≥ ${Math.min(...contrast).toFixed(2)}:1`);
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkListStates(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 380, height: 900 } });
+  try {
+    await page.goto(`${url}/register`);
+    await page.getByLabel('Email').fill('ui-states@example.test');
+    await page.getByLabel('Password').fill('example password only');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByText('3 halls found.').waitFor();
+    await page.getByLabel('Minimum capacity').fill('999');
+    await page.getByRole('button', { name: 'Find halls' }).click();
+    await page.getByText(/No halls match these filters/).waitFor();
+    await page.goto(`${url}/halls/1?date=2027-01-17`);
+    await page.getByText(/No free times for this date/).waitFor();
+    await page.goto(`${url}/bookings`);
+    await page.getByText(/You have no bookings/).waitFor();
+
+    for (const [screen, path] of [['/halls', '/api/halls'], ['/halls/1', '/api/halls/1'], ['/bookings', '/api/bookings']]) {
+      let release;
+      const waiting = new Promise(resolve => { release = resolve; });
+      const match = target => target.pathname === path;
+      await page.route(match, async route => {
+        await waiting;
+        await route.fulfill({ status: 503, contentType: 'text/html', body: '<p>Provider debug output</p>' });
+      });
+      try {
+        await page.goto(url + screen, { waitUntil: 'domcontentloaded' });
+        await page.getByText('Loading…', { exact: true }).waitFor();
+        release();
+        await page.getByText('The request could not be completed. Try again.').waitFor();
+        assert.equal(await page.getByText('Provider debug output').count(), 0);
+      } finally {
+        release();
+        await page.unroute(match);
+      }
+    }
+
+    await page.goto(`${url}/login`);
+    await page.getByLabel('Email').fill('ui-states@example.test');
+    await page.getByLabel('Password').fill('incorrect password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('alert').getByText(/Invalid email or password/).waitFor();
+    console.log('UI states passed: catalog, hall details, bookings, and invalid sign-in.');
   } finally {
     await page.close();
   }
@@ -172,6 +255,7 @@ async function main() {
     for (const width of [380, 768, 1280]) {
       await run(browser, `http://127.0.0.1:${server.address().port}`, width);
     }
+    await checkListStates(browser, `http://127.0.0.1:${server.address().port}`);
   } finally {
     await browser?.close();
     await new Promise(resolve => server.close(resolve));

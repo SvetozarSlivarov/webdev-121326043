@@ -11,25 +11,25 @@ the text is readable, and nothing jumps around while it loads.
 
 ## Layout and typography
 
-- [ ] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
-  - how I checked:
+- [x] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
+  - how I checked: Reviewed the shared spacing and typography variables in `src/public/styles.css`, then reran the three-width Chrome audit.
 - [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
   - how I checked: Playwright with Chrome 159 checked that page content fit each viewport during the main flow. The header wraps at narrow widths. The archived 380 px screens document that layout.
-- [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
-  - how I checked:
+- [x] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
+  - how I checked: Reserved space for equipment and the hall summary. Chrome's Layout Shift API measured less than 0.1 on each checked screen during the main flow at all three widths.
 
 ## The four states, on every screen
 
 A screen that only handles "it worked" is a screen that lies to the user on the day it matters.
 
-- [ ] **Loading.** Something tells the user the app is working, within about 100 ms.
-  - how I checked:
-- [ ] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked:
-- [ ] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
-  - how I checked:
-- [ ] **Success.** The user can see that what they did took effect, without reloading the page to find out.
-  - how I checked:
+- [x] **Loading.** Something tells the user the app is working, within about 100 ms.
+  - how I checked: The catalog, hall detail and bookings templates include the loading status in the initial HTML. Playwright held their requests open and checked that the status was visible before the response.
+- [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
+  - how I checked: Playwright checked the message for a capacity with no matches, a date with no available times, and an account without bookings.
+- [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
+  - how I checked: Playwright injected a non-JSON 503 for each list screen, checked the readable fallback, and separately checked the incorrect-password alert.
+- [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
+  - how I checked: The keyboard scenario verified the booking confirmation and the cancellation announcement during the same page visits.
 
 ## Keyboard and accessibility
 
@@ -38,13 +38,13 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: The Playwright Chrome keyboard run checked the computed outline of each focused control used in the scenario.
 - [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked: Playwright and Chrome 159.0.8154.58 read computed text and background colors. The browser audit script applied the WCAG relative luminance formula. The lowest sampled ratio was 8.91:1 at all three widths on the registration, catalog, hall detail and bookings screens.
-- [ ] **Every input has a label** a screen reader reads, not just placeholder text.
-  - how I checked:
-- [ ] **The page has a correct `<title>` and `lang`.**
-  - how I checked:
-- [ ] **Touch targets are at least 44 pixels.**
-  - how I checked:
+  - how I checked: Playwright and Chrome 159.0.8154.58 read computed text and background colors. The browser audit script applied the WCAG relative luminance formula. The lowest sampled ratio was 7.05:1 at all three widths on the registration, catalog, hall detail and bookings screens.
+- [x] **Every input has a label** a screen reader reads, not just placeholder text.
+  - how I checked: Playwright checked labels for all visible inputs in the main flow and matched their names in Chrome's accessibility tree. This was an accessibility-tree check.
+- [x] **The page has a correct `<title>` and `lang`.**
+  - how I checked: The browser script asserted the expected title and `lang="en"` for registration, sign-in, catalog, hall details and bookings.
+- [x] **Touch targets are at least 44 pixels.**
+  - how I checked: Chrome measured the bounding box of enabled controls and links along the main flow at all three widths. Each was at least 44 × 44 CSS pixels. Checkbox labels were measured as the clickable target.
 
 ## The model feature
 
@@ -52,8 +52,8 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
   - how I checked: A delayed fake model made the browser show “Checking availability…” before the simulated response.
 - [x] **It shows when it failed,** and the rest of the screen still works.
   - how I checked: The fake client threw, the catalog displayed the manual-search message and the next keyboard submission succeeded.
-- [ ] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
-  - how I checked:
+- [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
+  - how I checked: Playwright asserted the “Suggested criteria” label and the separate wording that availability is verified against the booking database.
 
 ## Decisions
 

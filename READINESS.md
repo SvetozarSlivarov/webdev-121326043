@@ -2,9 +2,9 @@
 
 ## Live URL
 
-`course.json` has no public URL. The public GitHub repository does not advertise an application address. No hosting project or deployment access was provided.
+The [public Render Free deployment](https://webdev-121326043.onrender.com) is recorded in `course.json`. The course checker verified HTTPS, HTTP 200 on `/health`, and an HTML page with a valid title.
 
-The `Dockerfile` runs one Node.js 22 instance as a non-root user. Mount a writable persistent volume at `/data`, route HTTPS to the service, preserve the original host, and configure `GET /health` as the health check. Set `liveUrl` once an actual public HTTPS address is verified.
+The `Dockerfile` runs one Node.js 22 instance as a non-root user. This public demo uses ephemeral SQLite storage on Render Free. Accounts and bookings can be lost when the service restarts, spins down, or redeploys. A deployment that preserves data needs a writable persistent volume at `/data`.
 
 ```sh
 docker build -t hall-booking .
@@ -41,10 +41,10 @@ Tested hashed passwords, expired sessions, Google token claims and signature wit
 
 ## Known gaps
 
-1. Hosting access and an actual HTTPS URL are missing. Docker Desktop is installed locally, but its Linux engine did not answer.
+1. The public demo uses ephemeral SQLite. Persistent hosting and a public booking flow test remain open. The local Docker engine was unavailable when the image build was attempted.
 2. Google and Gemini require a live environment smoke test. Automated tests use controlled responses.
 3. The course resource page and `PROJECT_BRIEF.md` were unavailable. The requirements comparison uses the course template, checked-in specification, CI and exercise checks.
-4. The UI checklist still has items without evidence, including screen-reader behavior, all touch targets and layout shifts. Exercise 5 still needs the actual peer review and test-first finding history.
+4. The UI audit covers Chrome and the main scenario. Labels were checked through the accessibility tree. A manual screen-reader session and testing on physical phones remain outside this audit. Exercise 5 still needs the actual peer review and test-first finding history.
 
 ## Model
 

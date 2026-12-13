@@ -8,16 +8,17 @@
   <script src="/assets/bookings.js" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <a href="/halls">Hall catalog</a>
-      <a href="/account">Account</a>
-      <form method="post" action="/logout"><button>Sign out</button></form>
-    </header>
-    <h1>My bookings</h1>
-    <p id="status" role="status">Loading…</p>
-    <p id="action-status" role="status"></p>
-    <ul id="results"></ul>
+  <main class="workspace">
+    <%- include('navigation', { active: 'bookings' }) %>
+    <section class="page-intro">
+      <h1>My bookings</h1>
+      <p>Review your reservations and cancel an upcoming booking.</p>
+    </section>
+    <section class="panel" aria-label="Reservation history">
+      <p id="status" class="status-text" role="status">Loading…</p>
+      <p id="action-status" class="feedback" role="status"></p>
+      <ul id="results" class="result-list"></ul>
+    </section>
   </main>
 </body>
 </html>

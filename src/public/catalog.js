@@ -15,8 +15,8 @@ async function getJson(path, options) {
     window.location.assign('/login');
     throw new Error('Sign in to continue.');
   }
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || 'The request could not be completed. Try again.');
   return data;
 }
 
@@ -29,6 +29,7 @@ function renderHalls(data) {
   if (equipment.elements.length === 0) {
     for (const item of data.equipment) {
       const label = document.createElement('label');
+      label.className = 'checkbox';
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
       checkbox.name = 'equipment';
@@ -44,10 +45,12 @@ function renderHalls(data) {
     if (date.value) url.searchParams.set('date', date.value);
     link.href = url.href;
     link.textContent = hall.name;
-    row.append(link, ` — ${description(hall)}`);
+    const details = document.createElement('p');
+    details.textContent = description(hall);
+    row.append(link, details);
     results.append(row);
   }
-  status.textContent = data.halls.length ? `${data.halls.length} halls found.` : 'No halls match these filters.';
+  status.textContent = data.halls.length ? `${data.halls.length} halls found.` : 'No halls match these filters. Try another date or adjust the filters.';
 }
 
 async function load() {
@@ -103,7 +106,7 @@ async function load() {
       row.append(button);
       results.append(row);
     }
-    status.textContent = slots.length ? 'Free times (Europe/Sofia)' : 'No free times for this date.';
+    status.textContent = slots.length ? 'Free times (Europe/Sofia)' : 'No free times for this date. Try another date.';
   } catch (error) {
     if (!signal.aborted) status.textContent = error.message || 'The catalog could not be loaded.';
   }

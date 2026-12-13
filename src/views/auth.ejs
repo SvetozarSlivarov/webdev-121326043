@@ -7,7 +7,12 @@
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <main>
+  <main class="entry-layout">
+    <aside class="entry-brand">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">H</span>Hall Booking</div>
+      <p>Find and reserve a room for your next class or group meeting.</p>
+    </aside>
+    <section class="entry-form">
     <h1><%= action === 'login' ? 'Sign in' : 'Register' %></h1>
     <% if (error) { %><p role="alert"><%= error %></p><% } %>
     <form method="post" action="/<%= action %>">
@@ -22,6 +27,7 @@
       <form method="post" action="/auth/google/login"><button>Continue with Google</button></form>
     <% } %>
     <p><a href="/<%= action === 'login' ? 'register' : 'login' %>"><%= action === 'login' ? 'Create account' : 'Sign in' %></a></p>
+    </section>
   </main>
 </body>
 </html>

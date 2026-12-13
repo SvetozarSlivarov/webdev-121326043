@@ -7,9 +7,10 @@
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <main>
-    <a href="/halls">Hall catalog</a>
-    <h1>Account</h1>
+  <main class="workspace">
+    <%- include('navigation', { active: 'account' }) %>
+    <section class="page-intro"><h1>Account</h1><p>Manage how you sign in to Hall Booking.</p></section>
+    <section class="panel account-panel" aria-label="Sign-in settings">
     <% if (error) { %><p role="alert"><%= error %></p><% } %>
     <% if (settings.linked) { %>
       <p>Google is linked.</p>
@@ -31,6 +32,7 @@
     <% } else if (settings.linked && googleEnabled) { %>
       <form method="post" action="/auth/google/password"><button>Confirm with Google to set a password</button></form>
     <% } %>
+    </section>
   </main>
 </body>
 </html>

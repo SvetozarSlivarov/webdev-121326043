@@ -9,17 +9,20 @@
   <% if (!hallId) { %><script src="/assets/model-search.js" defer></script><% } %>
 </head>
 <body>
-  <main data-hall-id="<%= hallId %>">
-    <header>
-      <a href="/halls">Hall Booking</a>
-      <a href="/bookings">My bookings</a>
-      <a href="/account">Account</a>
-      <form method="post" action="/logout"><button>Sign out</button></form>
-    </header>
-    <h1 id="page-title"><%= hallId ? 'Hall details' : 'Hall catalog' %></h1>
-    <p id="hall-description" hidden></p>
+  <main class="workspace" data-hall-id="<%= hallId %>">
+    <%- include('navigation', { active: 'halls' }) %>
+    <section class="page-intro" aria-labelledby="page-title">
+      <h1 id="page-title"><%= hallId ? 'Hall details' : 'Hall catalog' %></h1>
+      <% if (hallId) { %>
+        <p id="hall-description"></p>
+        <a href="/halls">Back to catalog</a>
+      <% } else { %>
+        <p>Find a space by date, capacity and equipment.</p>
+        <a href="#filter-title">Go to manual search</a>
+      <% } %>
+    </section>
     <% if (!hallId) { %>
-      <section aria-labelledby="model-search-title">
+      <section class="panel model-panel" aria-labelledby="model-search-title">
         <h2 id="model-search-title">Search by description</h2>
         <form id="model-search" method="post">
           <label>What kind of hall do you need?
@@ -27,16 +30,17 @@
               aria-describedby="model-search-help"></textarea>
           </label>
           <p id="model-search-help">Example: Зала за 30 души с проектор във вторник следобед. Include hall requirements only.</p>
-          <label><span><input name="consent" type="checkbox" required>
-            Send this description to Google to extract search criteria.</span></label>
+          <label class="checkbox"><input name="consent" type="checkbox" required>
+            Send this description to Google to extract search criteria.</label>
           <button type="submit" disabled>Find matching slots</button>
         </form>
         <p id="model-status" role="status"></p>
-        <ul id="model-results"></ul>
-        <h2>Manual search</h2>
+        <ul id="model-results" class="result-list"></ul>
       </section>
     <% } %>
-    <form id="filters">
+    <div class="catalog-layout">
+    <form id="filters" class="panel filter-panel" aria-labelledby="filter-title">
+      <h2 id="filter-title" tabindex="-1"><%= hallId ? 'Choose a date' : 'Manual search' %></h2>
       <label>Date <input name="date" type="date" value="<%= date %>" <%= hallId ? 'required' : '' %>></label>
       <% if (!hallId) { %>
         <label>Minimum capacity <input name="minCapacity" type="number" min="1" step="1"></label>
@@ -44,9 +48,13 @@
       <% } %>
       <button><%= hallId ? 'Show free times' : 'Find halls' %></button>
     </form>
-    <p id="status" role="status">Loading…</p>
-    <p id="booking-status" role="status"></p>
-    <ul id="results"></ul>
+    <section class="panel results-panel" aria-labelledby="results-title">
+      <h2 id="results-title"><%= hallId ? 'Available times' : 'Matching halls' %></h2>
+      <p id="status" class="status-text" role="status">Loading…</p>
+      <p id="booking-status" class="feedback" role="status"></p>
+      <ul id="results" class="result-list <%= hallId ? 'slot-list' : 'hall-list' %>"></ul>
+    </section>
+    </div>
     <noscript>Enable JavaScript to search and view hall availability.</noscript>
   </main>
 </body>

@@ -1,0 +1,9 @@
+<header class="app-nav">
+  <a class="brand" href="/halls"><span class="brand-mark" aria-hidden="true">H</span>Hall Booking</a>
+  <nav aria-label="Main navigation">
+    <a href="/halls" <% if (active === 'halls') { %>aria-current="page"<% } %>>Catalog</a>
+    <a href="/bookings" <% if (active === 'bookings') { %>aria-current="page"<% } %>>My bookings</a>
+    <a href="/account" <% if (active === 'account') { %>aria-current="page"<% } %>>Account</a>
+  </nav>
+  <form method="post" action="/logout"><button class="button-secondary">Sign out</button></form>
+</header>

@@ -30,8 +30,8 @@
       const summary = `${criteria.date}, ${windowLabel} (Europe/Sofia), at least ${criteria.minCapacity} seats`;
       const requirements = criteria.equipment.length ? `, ${criteria.equipment.join(', ')}` : '';
       feedback.textContent = result.matches.length
-        ? `Available slots for ${summary}${requirements}.`
-        : `No slots match ${summary}${requirements}. Try the manual filters below.`;
+        ? `Suggested criteria: ${summary}${requirements}. The slots below are verified against the booking database.`
+        : `No slots match the suggested criteria: ${summary}${requirements}. Try the manual filters below.`;
       for (const { hall, slots } of result.matches) {
         const row = document.createElement('li');
         const link = document.createElement('a');
