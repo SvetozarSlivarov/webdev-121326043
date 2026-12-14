@@ -1,4 +1,5 @@
 const { isDate, timeZone } = require('./catalog');
+const { ModelRequestError } = require('./model-client');
 
 const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short' });
 const localClock = new Intl.DateTimeFormat('en-GB', {
@@ -6,6 +7,14 @@ const localClock = new Intl.DateTimeFormat('en-GB', {
 });
 const fields = ['date', 'minCapacity', 'equipment', 'startMinute', 'endMinute'];
 const manual = message => ({ mode: 'manual', message });
+const providerMessages = new Map([
+  ['timeout', 'Search by description timed out.'],
+  ['provider_request', 'The model service rejected the request.'],
+  ['provider_access', 'The model service denied access.'],
+  ['provider_model', 'The configured model is unavailable.'],
+  ['provider_limit', 'The model service reached its usage limit.'],
+  ['provider_incomplete', 'The model service returned an incomplete response.'],
+]);
 
 function localMinute(instant) {
   const [hours, minutes] = localClock.format(new Date(instant)).split(':').map(Number);
@@ -28,8 +37,8 @@ async function extractBeforeDeadline(client, input, timeoutMs) {
   let timer;
   const deadline = new Promise((resolve, reject) => {
     timer = setTimeout(() => {
+      reject(new ModelRequestError('timeout', 'Model search timed out.'));
       controller.abort();
-      reject(new Error('Model search timed out.'));
     }, timeoutMs);
   });
   try {
@@ -54,8 +63,10 @@ function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 3000 }
       criteria = await extractBeforeDeadline(client, {
         description: description.trim(), referenceDate, timeZone, equipmentNames: [...equipmentIds.keys()],
       }, timeoutMs);
-    } catch {
-      return manual('Search by description could not complete. Use the manual filters below.');
+    } catch (error) {
+      const message = (error instanceof ModelRequestError && providerMessages.get(error.code))
+        || 'Search by description could not complete.';
+      return manual(`${message} Use the manual filters below.`);
     }
     if (!validCriteria(criteria, referenceDate, equipmentIds)) {
       return manual('We could not read reliable search criteria. Use the manual filters below.');

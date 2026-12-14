@@ -1,3 +1,19 @@
+class ModelRequestError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const requestFailures = new Map([
+  [400, 'provider_request'],
+  [401, 'provider_access'],
+  [402, 'provider_access'],
+  [403, 'provider_access'],
+  [404, 'provider_model'],
+  [429, 'provider_limit'],
+]);
+
 function createModelClient({
   apiKey = process.env.GEMINI_API_KEY,
   model = process.env.GEMINI_MODEL || 'gemini-3.8-flash',
@@ -13,7 +29,7 @@ function createModelClient({
           method: 'POST',
           redirect: 'error',
           signal,
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey.trim() },
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: [
@@ -32,10 +48,14 @@ function createModelClient({
           }),
         },
       );
-      if (!response.ok) throw new Error('Model request failed.');
+      if (!response.ok) {
+        throw new ModelRequestError(requestFailures.get(response.status), 'Model request failed.');
+      }
       const { candidates } = await response.json();
       const candidate = candidates?.[0];
-      if (candidate?.finishReason !== 'STOP') throw new Error('Model response incomplete.');
+      if (candidate?.finishReason !== 'STOP') {
+        throw new ModelRequestError('provider_incomplete', 'Model response incomplete.');
+      }
       const text = candidate.content?.parts?.filter(part => !part.thought)
         .map(part => part.text ?? '').join('');
       try {
@@ -47,4 +67,4 @@ function createModelClient({
   };
 }
 
-module.exports = { createModelClient };
+module.exports = { createModelClient, ModelRequestError };

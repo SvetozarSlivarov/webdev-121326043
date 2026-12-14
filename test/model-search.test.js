@@ -84,7 +84,7 @@ test('AC-11 timeout aborts the fake client and manual catalog remains available'
   }, 10);
   const result = await search(request);
   assert.equal(result.mode, 'manual');
-  assert.match(result.message, /manual filters/);
+  assert.match(result.message, /timed out.*manual filters/);
   assert.equal(observedSignal.aborted, true);
   assert.deepEqual((await catalog.listHalls({ minCapacity: '30' })).value.halls.map(hall => hall.name),
     ['Atlas Auditorium', 'Meridian Conference Room', 'Orion Hall']);
@@ -116,7 +116,7 @@ test('AC-11 missing configuration, missing consent and rate limit leave manual s
   }));
   assert.equal((await search({ description })).mode, 'manual');
   assert.equal(calls, 0);
-  assert.equal((await search(request)).mode, 'manual');
+  assert.match((await search(request)).message, /usage limit.*manual filters/);
   assert.equal(calls, 1);
 });
 
@@ -150,4 +150,26 @@ test('AC-11 provider output that is incomplete, missing or invalid never becomes
   await assert.rejects(extract, /response incomplete/);
   payload = { candidates: [{ finishReason: 'STOP', content: { parts: [{ thought: true }, {}, { text: 'not JSON' }] } }] };
   assert.equal(await extract(), null);
+});
+
+test('AC-11 distinguishes provider errors without showing upstream content', async t => {
+  for (const [status, message] of [
+    [400, /rejected the request/],
+    [403, /denied access/],
+    [404, /configured model is unavailable/],
+    [503, /could not complete/],
+  ]) {
+    const client = createModelClient({
+      apiKey: 'test-placeholder',
+      fetchResponse: async () => new Response('private provider details', { status }),
+    });
+    const { search } = setup(t, client);
+    const result = await search(request);
+    assert.equal(result.mode, 'manual');
+    assert.match(result.message, message);
+    assert.doesNotMatch(result.message, /private provider details|test-placeholder/);
+  }
+  const { search } = setup(t, { extract: async () => { throw new Error('private network details'); } });
+  assert.equal((await search(request)).message,
+    'Search by description could not complete. Use the manual filters below.');
 });
