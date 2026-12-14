@@ -107,7 +107,7 @@ async function run(browser, url, width) {
     await tabTo(page, 'form[action="/register"] button');
     await page.keyboard.press('Enter');
     await page.waitForURL('**/halls');
-    await page.getByText('3 halls found.').waitFor();
+    await page.getByText('10 halls found.').waitFor();
     await checkPage(page, 'Hall catalog');
     contrast.push(await contrastAndWidth(page, width));
     if (width === 380) {
@@ -188,7 +188,7 @@ async function checkListStates(browser, url) {
     await page.getByLabel('Email').fill('ui-states@example.test');
     await page.getByLabel('Password').fill('example password only');
     await page.getByRole('button', { name: 'Create account' }).click();
-    await page.getByText('3 halls found.').waitFor();
+    await page.getByText('10 halls found.').waitFor();
     await page.getByLabel('Minimum capacity').fill('999');
     await page.getByRole('button', { name: 'Find halls' }).click();
     await page.getByText(/No halls match these filters/).waitFor();

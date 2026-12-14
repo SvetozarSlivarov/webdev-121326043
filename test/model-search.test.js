@@ -64,7 +64,7 @@ test('AC-10 matching halls are sorted by capacity and ID and slots disappearing 
   `);
   db.prepare('INSERT INTO bookings (hall_id, user_id, start_at, end_at, status) VALUES (2, 1, ?, ?, ?)')
     .run(Date.parse('2027-01-19T12:00:00+02:00'), Date.parse('2027-01-19T18:00:00+02:00'), 'confirmed');
-  assert.deepEqual((await search(request)).matches.map(match => match.hall.id), [3, 1, 4]);
+  assert.deepEqual((await search(request)).matches.map(match => match.hall.id), [15, 3, 13, 1, 4]);
   const unavailable = createModelSearch({
     client: { extract: async () => criteria },
     catalog: { listEquipment: () => [{ id: 1, name: 'Projector' }],
@@ -86,7 +86,8 @@ test('AC-11 timeout aborts the fake client and manual catalog remains available'
   assert.equal(result.mode, 'manual');
   assert.match(result.message, /manual filters/);
   assert.equal(observedSignal.aborted, true);
-  assert.equal((await catalog.listHalls({ minCapacity: '30' })).value.halls.length, 1);
+  assert.deepEqual((await catalog.listHalls({ minCapacity: '30' })).value.halls.map(hall => hall.name),
+    ['Atlas Auditorium', 'Meridian Conference Room', 'Orion Hall']);
   assert.equal(bookingCount(), 0);
 });
 

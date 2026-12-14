@@ -88,6 +88,8 @@ test('AC-5 AC-6 AC-7 AC-9 AC-13 PostgreSQL preserves bookings and sessions acros
     const migrations = await secondDb.prepare('SELECT name FROM schema_migrations ORDER BY name').all();
     assert.ok(migrations.some(({ name }) => name === '001_schema.sql'));
     assert.ok(migrations.some(({ name }) => name === '002_demo_catalog.sql'));
+    assert.ok(migrations.some(({ name }) => name === '003_expand_demo_catalog.sql'));
+    assert.equal(Number((await secondDb.prepare('SELECT count(*) AS total FROM halls').get()).total), 10);
   } finally {
     await second.close();
   }

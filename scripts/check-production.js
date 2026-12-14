@@ -44,12 +44,12 @@ async function main() {
       await verifyStart(database);
       const db = new DatabaseSync(database, { readOnly: true });
       try {
-        assert.equal(db.prepare('SELECT count(*) AS total FROM schema_migrations').get().total, 5);
-        assert.equal(db.prepare('SELECT count(*) AS total FROM halls').get().total, 3);
+        assert.equal(db.prepare('SELECT count(*) AS total FROM schema_migrations').get().total, 6);
+        assert.equal(db.prepare('SELECT count(*) AS total FROM halls').get().total, 10);
       } finally {
         db.close();
       }
-      console.log(`Production ${phase}: health and login HTTP 200, five migrations, three demo halls.`);
+      console.log(`Production ${phase}: health and login HTTP 200, six migrations, ten demo halls.`);
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });

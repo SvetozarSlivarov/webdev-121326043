@@ -35,7 +35,9 @@ test('AC-4 filters an explicit interval by availability, capacity and every requ
 
 test('AC-14 lists halls and shows their persisted capacity, location and equipment', async t => {
   const { service } = fixture(t);
-  assert.equal((await service.listHalls({})).value.halls.length, 3);
+  assert.equal((await service.listHalls({})).value.halls.length, 10);
+  const { value: largeHalls } = await service.listHalls({ minCapacity: '70', equipment: '3' });
+  assert.deepEqual(largeHalls.halls.map(item => item.name), ['Atlas Auditorium']);
   const { value: hall } = await service.getHall('1');
   assert.equal(hall.location, 'Building A, floor 1');
   assert.equal(hall.capacity, 32);
@@ -55,7 +57,7 @@ test('AC-15 lists future free local slots and filters the catalog by date and ca
     { startAt: '2027-01-15T06:00:00.000Z', endAt: '2027-01-15T07:00:00.000Z' },
     { startAt: '2027-01-15T09:00:00.000Z', endAt: '2027-01-15T10:00:00.000Z' },
   ]);
-  assert.deepEqual((await service.listHalls({ date, minCapacity: '20' })).value.halls.map(hall => hall.id), [1]);
+  assert.deepEqual((await service.listHalls({ date, minCapacity: '20' })).value.halls.map(hall => hall.id), [11, 13, 14, 1, 17]);
   assert.deepEqual((await service.getAvailability('1', '2027-01-13')).value.slots, []);
   assert.equal((await service.getAvailability('1', '2027-07-15')).value.slots[0].startAt, '2027-07-15T05:00:00.000Z');
   assert.equal(bookingCount(), 3);
