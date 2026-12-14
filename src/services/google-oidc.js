@@ -9,7 +9,11 @@ function createGoogleProvider({ clientId, clientSecret, redirectUri, fetchJson =
   if (!clientId || !clientSecret || !redirectUri) return null;
 
   async function getJson(url, options) {
-    const response = await fetchJson(url, { ...options, signal: AbortSignal.timeout(5000), redirect: 'error' });
+    const response = await fetchJson(url, {
+      ...options,
+      signal: AbortSignal.timeout(5000),
+      redirect: 'error',
+    });
     if (!response.ok) throw new Error('Google request failed.');
     return response.json();
   }
@@ -18,8 +22,13 @@ function createGoogleProvider({ clientId, clientSecret, redirectUri, fetchJson =
     authorizationUrl({ state, nonce, verifier, mode }) {
       const url = new URL(authorizationEndpoint);
       url.search = new URLSearchParams({
-        client_id: clientId, redirect_uri: redirectUri, response_type: 'code',
-        scope: 'openid email', state, nonce, prompt: 'select_account',
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: 'code',
+        scope: 'openid email',
+        state,
+        nonce,
+        prompt: 'select_account',
         code_challenge_method: 'S256',
         code_challenge: createHash('sha256').update(verifier).digest('base64url'),
       });
@@ -32,8 +41,12 @@ function createGoogleProvider({ clientId, clientSecret, redirectUri, fetchJson =
       const tokens = await getJson(tokenEndpoint, {
         method: 'POST',
         body: new URLSearchParams({
-          code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri,
-          grant_type: 'authorization_code', code_verifier: verifier,
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code',
+          code_verifier: verifier,
         }),
       });
       const parts = typeof tokens.id_token === 'string' ? tokens.id_token.split('.') : [];
@@ -44,22 +57,39 @@ function createGoogleProvider({ clientId, clientSecret, redirectUri, fetchJson =
         throw new Error('Invalid Google identity token.');
       }
       const { keys } = await getJson(keysEndpoint);
-      const jwk = keys.find(key => key.kid === header.kid && key.kty === 'RSA');
-      if (!jwk || !verify('RSA-SHA256', Buffer.from(`${encodedHeader}.${encodedClaims}`),
-        createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(signature, 'base64url'))) {
+      const jwk = keys.find((key) => key.kid === header.kid && key.kty === 'RSA');
+      if (
+        !jwk ||
+        !verify(
+          'RSA-SHA256',
+          Buffer.from(`${encodedHeader}.${encodedClaims}`),
+          createPublicKey({ key: jwk, format: 'jwk' }),
+          Buffer.from(signature, 'base64url'),
+        )
+      ) {
         throw new Error('Invalid Google identity token signature.');
       }
       const claims = JSON.parse(Buffer.from(encodedClaims, 'base64url'));
       const seconds = Math.floor(now() / 1000);
-      if (![issuer, 'accounts.google.com'].includes(claims.iss) || claims.aud !== clientId
-        || (claims.azp !== undefined && claims.azp !== clientId)
-        || !Number.isInteger(claims.exp) || claims.exp <= seconds
-        || !Number.isInteger(claims.iat) || claims.iat > seconds + 60
-        || claims.nonce !== nonce || claims.email_verified !== true) {
+      if (
+        ![issuer, 'accounts.google.com'].includes(claims.iss) ||
+        claims.aud !== clientId ||
+        (claims.azp !== undefined && claims.azp !== clientId) ||
+        !Number.isInteger(claims.exp) ||
+        claims.exp <= seconds ||
+        !Number.isInteger(claims.iat) ||
+        claims.iat > seconds + 60 ||
+        claims.nonce !== nonce ||
+        claims.email_verified !== true
+      ) {
         throw new Error('Invalid Google identity token claims.');
       }
-      if (mode === 'password' && (!Number.isInteger(claims.auth_time)
-        || claims.auth_time < seconds - 300 || claims.auth_time > seconds + 60)) {
+      if (
+        mode === 'password' &&
+        (!Number.isInteger(claims.auth_time) ||
+          claims.auth_time < seconds - 300 ||
+          claims.auth_time > seconds + 60)
+      ) {
         throw new Error('Google authentication is not recent.');
       }
       return { subject: claims.sub, email: claims.email, emailVerified: claims.email_verified };

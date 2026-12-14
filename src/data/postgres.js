@@ -27,7 +27,7 @@ async function openPostgres(connectionString) {
   function prepare(sql) {
     let parameter = 0;
     const parameterized = sql.replace(/\?/g, () => `$${++parameter}`);
-    const query = values => (context.getStore() ?? pool).query(parameterized, values);
+    const query = (values) => (context.getStore() ?? pool).query(parameterized, values);
     return {
       get: async (...values) => (await query(values)).rows[0],
       all: async (...values) => (await query(values)).rows,
@@ -41,7 +41,9 @@ async function openPostgres(connectionString) {
       await client.query('SELECT pg_advisory_xact_lock(361210, 1)');
       await client.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)');
       const directory = join(__dirname, 'postgres-migrations');
-      const migrations = readdirSync(directory).filter(name => /^\d{3}_.+\.sql$/.test(name)).sort();
+      const migrations = readdirSync(directory)
+        .filter((name) => /^\d{3}_.+\.sql$/.test(name))
+        .sort();
       for (const migration of migrations) {
         const applied = await client.query('SELECT 1 FROM schema_migrations WHERE name = $1', [migration]);
         if (applied.rowCount) continue;

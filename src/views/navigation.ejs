@@ -5,5 +5,7 @@
     <a href="/bookings" <% if (active === 'bookings') { %>aria-current="page"<% } %>>My bookings</a>
     <a href="/account" <% if (active === 'account') { %>aria-current="page"<% } %>>Account</a>
   </nav>
-  <form method="post" action="/logout"><button class="button-secondary">Sign out</button></form>
+  <form method="post" action="/logout">
+    <button class="button-secondary">Sign out</button>
+  </form>
 </header>

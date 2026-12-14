@@ -5,7 +5,9 @@ const results = document.querySelector('#results');
 const status = document.querySelector('#status');
 const equipment = document.querySelector('#equipment');
 const time = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit',
+  timeZone: 'Europe/Sofia',
+  hour: '2-digit',
+  minute: '2-digit',
 });
 let currentRequest;
 
@@ -21,7 +23,7 @@ async function getJson(path, options) {
 }
 
 function description(hall) {
-  const equipmentNames = hall.equipment.map(item => item.name).join(', ');
+  const equipmentNames = hall.equipment.map((item) => item.name).join(', ');
   return `${hall.location} · ${hall.capacity} seats${equipmentNames ? ' · ' + equipmentNames : ''}`;
 }
 
@@ -50,7 +52,9 @@ function renderHalls(data) {
     row.append(link, details);
     results.append(row);
   }
-  status.textContent = data.halls.length ? `${data.halls.length} halls found.` : 'No halls match these filters. Try another date or adjust the filters.';
+  status.textContent = data.halls.length
+    ? `${data.halls.length} halls found.`
+    : 'No halls match these filters. Try another date or adjust the filters.';
 }
 
 async function load() {
@@ -106,13 +110,15 @@ async function load() {
       row.append(button);
       results.append(row);
     }
-    status.textContent = slots.length ? 'Free times (Europe/Sofia)' : 'No free times for this date. Try another date.';
+    status.textContent = slots.length
+      ? 'Free times (Europe/Sofia)'
+      : 'No free times for this date. Try another date.';
   } catch (error) {
     if (!signal.aborted) status.textContent = error.message || 'The catalog could not be loaded.';
   }
 }
 
-filters.addEventListener('submit', event => {
+filters.addEventListener('submit', (event) => {
   event.preventDefault();
   load();
 });

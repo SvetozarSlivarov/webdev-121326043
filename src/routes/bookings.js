@@ -11,9 +11,11 @@ function createBookingRouter(service) {
   }
   router.get('/', async (request, response) => send(response, await service.listMyBookings(request.userId)));
   router.post('/', async (request, response) =>
-    send(response, await service.createBooking(request.userId, request.body ?? {}), 201));
+    send(response, await service.createBooking(request.userId, request.body ?? {}), 201),
+  );
   router.post('/:id/cancel', async (request, response) =>
-    send(response, await service.cancelBooking(request.userId, request.params.id)));
+    send(response, await service.cancelBooking(request.userId, request.params.id)),
+  );
   return router;
 }
 

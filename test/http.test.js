@@ -10,7 +10,7 @@ async function start(t) {
   const server = app.listen(0, '127.0.0.1');
   t.after(async () => {
     try {
-      await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     } finally {
       db.close();
     }
@@ -27,7 +27,7 @@ function credentials(base, action, password) {
   });
 }
 
-test('AC-1 AC-2 AC-14 AC-15 the signed-in catalog reaches details and availability via REST', async t => {
+test('AC-1 AC-2 AC-14 AC-15 the signed-in catalog reaches details and availability via REST', async (t) => {
   const base = await start(t);
   const guest = await fetch(`${base}/halls`, { redirect: 'manual' });
   assert.equal(guest.headers.get('location'), '/login');
@@ -50,22 +50,30 @@ test('AC-1 AC-2 AC-14 AC-15 the signed-in catalog reaches details and availabili
   assert.equal(catalog.status, 200);
   assert.match(await catalog.text(), /Hall catalog/);
   const date = '2027-01-15';
-  const list = await fetch(`${base}/api/halls?date=${date}&minCapacity=20&equipment=1&equipment=2`, { headers });
+  const list = await fetch(`${base}/api/halls?date=${date}&minCapacity=20&equipment=1&equipment=2`, {
+    headers,
+  });
   const { halls } = await list.json();
-  assert.deepEqual(halls.map(hall => hall.id), [1]);
+  assert.deepEqual(
+    halls.map((hall) => hall.id),
+    [1],
+  );
 
   const detail = await fetch(`${base}/halls/${halls[0].id}?date=${date}`, { headers });
   assert.match(await detail.text(), /data-hall-id="1"/);
-  const hall = await fetch(`${base}/api/halls/1`, { headers }).then(response => response.json());
+  const hall = await fetch(`${base}/api/halls/1`, { headers }).then((response) => response.json());
   assert.equal(hall.name, 'Orion Hall');
-  assert.deepEqual(hall.equipment.map(item => item.name), ['Projector', 'Whiteboard']);
+  assert.deepEqual(
+    hall.equipment.map((item) => item.name),
+    ['Projector', 'Whiteboard'],
+  );
   const availability = await fetch(`${base}/api/halls/1/availability?date=${date}`, { headers });
   const { slots } = await availability.json();
   assert.equal(slots.length, 12);
   assert.equal(slots[0].startAt, '2027-01-15T06:00:00.000Z');
 });
 
-test('AC-16 catalog HTTP errors map validation to 400 and a missing hall to 404', async t => {
+test('AC-16 catalog HTTP errors map validation to 400 and a missing hall to 404', async (t) => {
   const base = await start(t);
   const registration = await credentials(base, 'register', 'example password only');
   const headers = { cookie: registration.headers.get('set-cookie').split(';')[0] };
@@ -74,44 +82,58 @@ test('AC-16 catalog HTTP errors map validation to 400 and a missing hall to 404'
   assert.equal((await fetch(`${base}/api/halls/999/availability?date=2027-01-15`, { headers })).status, 404);
 });
 
-test('AC-5 AC-6 AC-7 AC-8 AC-9 AC-17 booking API enforces sessions, conflicts and ownership', async t => {
+test('AC-5 AC-6 AC-7 AC-8 AC-9 AC-17 booking API enforces sessions, conflicts and ownership', async (t) => {
   const base = await start(t);
   const password = 'example password only';
   const firstUser = await credentials(base, 'register', password);
   const secondUser = await fetch(`${base}/register`, {
-    method: 'POST', redirect: 'manual',
+    method: 'POST',
+    redirect: 'manual',
     body: new URLSearchParams({ email: 'other@example.test', password }),
   });
-  const headersFor = response => ({
+  const headersFor = (response) => ({
     cookie: response.headers.get('set-cookie').split(';')[0],
     'Content-Type': 'application/json',
   });
   const first = headersFor(firstUser);
   const second = headersFor(secondUser);
   const interval = { hallId: 1, startAt: '2027-01-15T10:00:00+02:00', endAt: '2027-01-15T11:00:00+02:00' };
-  const create = (headers, details = interval) => fetch(`${base}/api/bookings`, {
-    method: 'POST', headers, body: JSON.stringify(details),
-  });
+  const create = (headers, details = interval) =>
+    fetch(`${base}/api/bookings`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(details),
+    });
   assert.equal((await fetch(`${base}/api/bookings`)).status, 401);
   assert.equal((await create({ 'Content-Type': 'application/json' })).status, 401);
   assert.equal((await create(first, { ...interval, endAt: interval.startAt })).status, 400);
 
   const claims = await Promise.all([create(first), create(second)]);
-  assert.deepEqual(claims.map(response => response.status).sort(), [201, 409]);
+  assert.deepEqual(claims.map((response) => response.status).sort(), [201, 409]);
   const winner = claims[0].status === 201 ? 0 : 1;
   const owner = [first, second][winner];
   const other = [first, second][1 - winner];
   const { id } = await claims[winner].json();
-  const cancel = headers => fetch(`${base}/api/bookings/${id}/cancel`, { method: 'POST', headers });
+  const cancel = (headers) => fetch(`${base}/api/bookings/${id}/cancel`, { method: 'POST', headers });
   assert.equal((await cancel({})).status, 401);
   assert.equal((await cancel(other)).status, 404);
-  const mine = await fetch(`${base}/api/bookings`, { headers: owner }).then(response => response.json());
-  assert.deepEqual(mine.map(booking => booking.id), [id]);
+  const mine = await fetch(`${base}/api/bookings`, { headers: owner }).then((response) => response.json());
+  assert.deepEqual(
+    mine.map((booking) => booking.id),
+    [id],
+  );
   const page = await fetch(`${base}/bookings`, { headers: owner });
   assert.match(await page.text(), /My bookings/);
-  assert.equal((await create(other, {
-    ...interval, startAt: interval.endAt, endAt: '2027-01-15T12:00:00+02:00',
-  })).status, 201);
+  assert.equal(
+    (
+      await create(other, {
+        ...interval,
+        startAt: interval.endAt,
+        endAt: '2027-01-15T12:00:00+02:00',
+      })
+    ).status,
+    201,
+  );
   assert.equal((await cancel(owner)).status, 200);
   assert.equal((await create(other)).status, 201);
 });

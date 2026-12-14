@@ -13,19 +13,23 @@ async function start() {
   });
   const publicOrigin = google ? new URL(redirectUri).origin : undefined;
   const db = await openConfiguredDatabase();
-  const app = createApp(db, { secureCookies: process.env.NODE_ENV === 'production'
-    || publicOrigin?.startsWith('https://'), google, publicOrigin, modelClient: createModelClient() });
+  const app = createApp(db, {
+    secureCookies: process.env.NODE_ENV === 'production' || publicOrigin?.startsWith('https://'),
+    google,
+    publicOrigin,
+    modelClient: createModelClient(),
+  });
   const server = app.listen(port, () => {
     console.log(`Hall Booking is listening on port ${server.address().port}.`);
   });
-  server.once('error', async error => {
+  server.once('error', async (error) => {
     console.error(`Hall Booking could not listen (${error.code ?? 'server error'}).`);
     process.exitCode = 1;
     await db.close();
   });
 }
 
-start().catch(error => {
+start().catch((error) => {
   console.error(`Hall Booking could not start (${error.code ?? 'configuration or database error'}).`);
   process.exitCode = 1;
 });

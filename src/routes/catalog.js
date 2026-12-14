@@ -18,7 +18,8 @@ function createCatalogRouter(service, modelSearch) {
   });
   router.get('/:id', async (request, response) => send(response, await service.getHall(request.params.id)));
   router.get('/:id/availability', async (request, response) =>
-    send(response, await service.getAvailability(request.params.id, request.query.date)));
+    send(response, await service.getAvailability(request.params.id, request.query.date)),
+  );
   return router;
 }
 

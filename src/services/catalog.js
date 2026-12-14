@@ -16,13 +16,18 @@ function isDate(value) {
 }
 
 function positiveInteger(value) {
-  return typeof value === 'string' && /^\d+$/.test(value)
-    && Number.isSafeInteger(Number(value)) && Number(value) > 0;
+  return (
+    typeof value === 'string' &&
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0
+  );
 }
 
 function parseInstant(value) {
   if (typeof value !== 'string' || !isDate(value.slice(0, 10))) return NaN;
-  const format = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:[0-5]\d)$/;
+  const format =
+    /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:[0-5]\d)$/;
   return format.test(value) ? Date.parse(value) : NaN;
 }
 
@@ -42,12 +47,13 @@ function dailySlots(date, now) {
 async function availableSlots(repository, hallId, slots) {
   if (!slots.length) return [];
   const bookings = await repository.confirmedBookings(hallId, slots[0].startAt, slots.at(-1).endAt);
-  return slots.filter(slot => !bookings.some(booking =>
-    booking.startAt < slot.endAt && slot.startAt < booking.endAt));
+  return slots.filter(
+    (slot) => !bookings.some((booking) => booking.startAt < slot.endAt && slot.startAt < booking.endAt),
+  );
 }
 
-const success = value => ({ ok: true, value });
-const invalid = message => ({ ok: false, code: 'invalid', message });
+const success = (value) => ({ ok: true, value });
+const invalid = (message) => ({ ok: false, code: 'invalid', message });
 const notFound = { ok: false, code: 'not_found', message: 'Hall not found.' };
 
 function createCatalogService(repository, now = Date.now) {
@@ -78,10 +84,19 @@ function createCatalogService(repository, now = Date.now) {
         slots = [{ startAt: start, endAt: end }];
       }
 
-      const halls = (await repository.listHalls(Number(minCapacity ?? 1))).filter(hall =>
-        equipmentIds.every(id => hall.equipment.some(item => item.id === Number(id))));
-      const available = slots === undefined ? halls : (await Promise.all(halls.map(async hall =>
-        (await availableSlots(repository, hall.id, slots)).length ? hall : null))).filter(Boolean);
+      const halls = (await repository.listHalls(Number(minCapacity ?? 1))).filter((hall) =>
+        equipmentIds.every((id) => hall.equipment.some((item) => item.id === Number(id))),
+      );
+      const available =
+        slots === undefined
+          ? halls
+          : (
+              await Promise.all(
+                halls.map(async (hall) =>
+                  (await availableSlots(repository, hall.id, slots)).length ? hall : null,
+                ),
+              )
+            ).filter(Boolean);
       return success({ halls: available, equipment: await repository.listEquipment() });
     },
 

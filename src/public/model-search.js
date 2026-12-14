@@ -6,16 +6,19 @@
   const example = document.querySelector('#model-example');
   const description = form.elements.namedItem('description');
   const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit',
+    timeZone: 'Europe/Sofia',
+    hour: '2-digit',
+    minute: '2-digit',
   });
-  const displayMinute = minute => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+  const displayMinute = (minute) =>
+    `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 
   example.addEventListener('click', () => {
     description.value = example.textContent.trim();
     description.focus();
   });
 
-  form.addEventListener('submit', async event => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     submit.disabled = true;
@@ -45,8 +48,9 @@
         const link = document.createElement('a');
         link.href = `/halls/${hall.id}?${new URLSearchParams({ date: criteria.date })}`;
         link.textContent = hall.name;
-        const intervals = slots.map(({ startAt, endAt }) =>
-          `${time.format(new Date(startAt))}–${time.format(new Date(endAt))}`);
+        const intervals = slots.map(
+          ({ startAt, endAt }) => `${time.format(new Date(startAt))}–${time.format(new Date(endAt))}`,
+        );
         row.append(link, ` · ${hall.capacity} seats · ${intervals.join(', ')}`);
         matches.append(row);
       }

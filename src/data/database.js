@@ -11,7 +11,9 @@ function openDatabase(filename) {
       CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY);
     `);
     const directory = join(__dirname, 'migrations');
-    const migrations = readdirSync(directory).filter(name => /^\d{3}_.+\.sql$/.test(name)).sort();
+    const migrations = readdirSync(directory)
+      .filter((name) => /^\d{3}_.+\.sql$/.test(name))
+      .sort();
     const hasMigration = db.prepare('SELECT 1 FROM schema_migrations WHERE name = ?');
     const record = db.prepare('INSERT INTO schema_migrations (name) VALUES (?)');
 

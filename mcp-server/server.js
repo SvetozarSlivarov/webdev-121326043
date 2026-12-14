@@ -6,9 +6,7 @@ const { bookingTools, runBookingTool } = require('./booking-tools');
 const sessionToken = process.env.HALL_SESSION_TOKEN;
 let services;
 
-const lectures = JSON.parse(
-  fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'),
-);
+const lectures = JSON.parse(fs.readFileSync(path.join(__dirname, 'lectures.json'), 'utf8'));
 
 function send(reply) {
   process.stdout.write(JSON.stringify(reply) + '\n');
@@ -106,7 +104,7 @@ async function handle(msg) {
       );
     }
 
-    const tool = bookingTools.find(item => item.name === name);
+    const tool = bookingTools.find((item) => item.name === name);
     if (tool) {
       try {
         if (sessionToken && !services) {
@@ -154,8 +152,12 @@ async function processLine(line) {
     });
     return;
   }
-  if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0'
-    || typeof message.method !== 'string') {
+  if (
+    !message ||
+    typeof message !== 'object' ||
+    message.jsonrpc !== '2.0' ||
+    typeof message.method !== 'string'
+  ) {
     send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } });
     return;
   }
@@ -169,7 +171,13 @@ async function processLine(line) {
   }
 }
 
-lines.on('line', line => { pending = pending.then(() => processLine(line)); });
+lines.on('line', (line) => {
+  pending = pending.then(() => processLine(line));
+});
 lines.on('close', () => {
-  pending.then(() => services?.close()).catch(() => { process.exitCode = 1; });
+  pending
+    .then(() => services?.close())
+    .catch(() => {
+      process.exitCode = 1;
+    });
 });

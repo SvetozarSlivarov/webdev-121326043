@@ -2,7 +2,9 @@ const status = document.querySelector('#status');
 const feedback = document.querySelector('#action-status');
 const results = document.querySelector('#results');
 const dateTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Sofia', dateStyle: 'medium', timeStyle: 'short',
+  timeZone: 'Europe/Sofia',
+  dateStyle: 'medium',
+  timeStyle: 'short',
 });
 
 async function bookingRequest(path, options) {
@@ -49,7 +51,9 @@ async function loadBookings() {
       }
       results.append(row);
     }
-    status.textContent = bookings.length ? 'Times shown in Europe/Sofia.' : 'You have no bookings. Find a hall in the catalog to get started.';
+    status.textContent = bookings.length
+      ? 'Times shown in Europe/Sofia.'
+      : 'You have no bookings. Find a hall in the catalog to get started.';
   } catch (error) {
     status.textContent = error.message;
   }

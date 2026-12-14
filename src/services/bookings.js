@@ -3,7 +3,9 @@ const { positiveInteger, parseInstant } = require('./catalog');
 const fail = (code, message) => ({ ok: false, code, message });
 const unauthenticated = () => fail('unauthenticated', 'Sign in to manage bookings.');
 const serialize = ({ startAt, endAt, ...booking }) => ({
-  ...booking, startAt: new Date(startAt).toISOString(), endAt: new Date(endAt).toISOString(),
+  ...booking,
+  startAt: new Date(startAt).toISOString(),
+  endAt: new Date(endAt).toISOString(),
 });
 
 function createBookingService(repository, now = Date.now) {

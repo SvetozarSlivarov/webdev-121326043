@@ -6,7 +6,9 @@
   <title><%= hallId ? 'Hall details' : 'Hall catalog' %> | Hall Booking</title>
   <link rel="stylesheet" href="/assets/styles.css">
   <script src="/assets/catalog.js" defer></script>
-  <% if (!hallId) { %><script src="/assets/model-search.js" defer></script><% } %>
+  <% if (!hallId) { %>
+    <script src="/assets/model-search.js" defer></script>
+  <% } %>
 </head>
 <body>
   <main class="workspace" data-hall-id="<%= hallId %>">
@@ -40,8 +42,10 @@
               placeholder="For example, a room for 20 people on Friday morning"
               aria-describedby="model-search-help"></textarea>
           </label>
-          <label class="checkbox"><input name="consent" type="checkbox" required>
-            Send this description to Google to extract search criteria.</label>
+          <label class="checkbox">
+            <input name="consent" type="checkbox" required>
+            Send this description to Google to extract search criteria.
+          </label>
           <button type="submit" disabled>Find available halls</button>
         </form>
         <p id="model-status" role="status"></p>
@@ -49,21 +53,29 @@
       </section>
     <% } %>
     <div class="catalog-layout">
-    <form id="filters" class="panel filter-panel" aria-labelledby="filter-title">
-      <h2 id="filter-title" tabindex="-1"><%= hallId ? 'Choose a date' : 'Manual search' %></h2>
-      <label>Date <input name="date" type="date" value="<%= date %>" <%= hallId ? 'required' : '' %>></label>
-      <% if (!hallId) { %>
-        <label>Minimum capacity <input name="minCapacity" type="number" min="1" step="1"></label>
-        <fieldset id="equipment"><legend>Equipment</legend></fieldset>
-      <% } %>
-      <button><%= hallId ? 'Show free times' : 'Find halls' %></button>
-    </form>
-    <section class="panel results-panel" aria-labelledby="results-title">
-      <h2 id="results-title"><%= hallId ? 'Available times' : 'Matching halls' %></h2>
-      <p id="status" class="status-text" role="status">Loading…</p>
-      <p id="booking-status" class="feedback" role="status"></p>
-      <ul id="results" class="result-list <%= hallId ? 'slot-list' : 'hall-list' %>"></ul>
-    </section>
+      <form id="filters" class="panel filter-panel" aria-labelledby="filter-title">
+        <h2 id="filter-title" tabindex="-1"><%= hallId ? 'Choose a date' : 'Manual search' %></h2>
+        <label>
+          Date
+          <input name="date" type="date" value="<%= date %>" <%= hallId ? 'required' : '' %>>
+        </label>
+        <% if (!hallId) { %>
+          <label>
+            Minimum capacity
+            <input name="minCapacity" type="number" min="1" step="1">
+          </label>
+          <fieldset id="equipment">
+            <legend>Equipment</legend>
+          </fieldset>
+        <% } %>
+        <button><%= hallId ? 'Show free times' : 'Find halls' %></button>
+      </form>
+      <section class="panel results-panel" aria-labelledby="results-title">
+        <h2 id="results-title"><%= hallId ? 'Available times' : 'Matching halls' %></h2>
+        <p id="status" class="status-text" role="status">Loading…</p>
+        <p id="booking-status" class="feedback" role="status"></p>
+        <ul id="results" class="result-list <%= hallId ? 'slot-list' : 'hall-list' %>"></ul>
+      </section>
     </div>
     <noscript>Enable JavaScript to search and view hall availability.</noscript>
   </main>

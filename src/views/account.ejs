@@ -9,29 +9,40 @@
 <body>
   <main class="workspace">
     <%- include('navigation', { active: 'account' }) %>
-    <section class="page-intro"><h1>Account</h1><p>Manage how you sign in to Hall Booking.</p></section>
+    <section class="page-intro">
+      <h1>Account</h1>
+      <p>Manage how you sign in to Hall Booking.</p>
+    </section>
     <section class="panel account-panel" aria-label="Sign-in settings">
-    <% if (error) { %><p role="alert"><%= error %></p><% } %>
-    <% if (settings.linked) { %>
-      <p>Google is linked.</p>
-    <% } else if (googleEnabled) { %>
-      <form method="post" action="/auth/google/link">
-        <label>Current password <input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
-        <button>Link Google</button>
-      </form>
-    <% } %>
-    <% if (settings.hasPassword) { %>
-      <p>Password sign-in is enabled.</p>
-    <% } else if (settings.canSetPassword) { %>
-      <form method="post" action="/account/password">
-        <label>New password
-          <input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
-        </label>
-        <button>Set password</button>
-      </form>
-    <% } else if (settings.linked && googleEnabled) { %>
-      <form method="post" action="/auth/google/password"><button>Confirm with Google to set a password</button></form>
-    <% } %>
+      <% if (error) { %>
+        <p role="alert"><%= error %></p>
+      <% } %>
+      <% if (settings.linked) { %>
+        <p>Google is linked.</p>
+      <% } else if (googleEnabled) { %>
+        <form method="post" action="/auth/google/link">
+          <label>
+            Current password
+            <input name="password" type="password" maxlength="128" autocomplete="current-password" required>
+          </label>
+          <button>Link Google</button>
+        </form>
+      <% } %>
+      <% if (settings.hasPassword) { %>
+        <p>Password sign-in is enabled.</p>
+      <% } else if (settings.canSetPassword) { %>
+        <form method="post" action="/account/password">
+          <label>
+            New password
+            <input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+          </label>
+          <button>Set password</button>
+        </form>
+      <% } else if (settings.linked && googleEnabled) { %>
+        <form method="post" action="/auth/google/password">
+          <button>Confirm with Google to set a password</button>
+        </form>
+      <% } %>
     </section>
   </main>
 </body>

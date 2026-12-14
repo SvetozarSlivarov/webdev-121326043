@@ -5,15 +5,18 @@ const { createModelSearch } = require('./services/model-search');
 const { createCatalogRouter } = require('./routes/catalog');
 const { createBookingRouter } = require('./routes/bookings');
 
-function createApp(db, { now = Date.now, secureCookies = false, google = null, publicOrigin, modelClient = null } = {}) {
+function createApp(
+  db,
+  { now = Date.now, secureCookies = false, google = null, publicOrigin, modelClient = null } = {},
+) {
   const app = express();
   const { accounts, catalog, bookings, checkDatabase } = createServices(db, now);
   const modelSearch = createModelSearch({ client: modelClient, catalog, now });
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
   const readCookie = (request, name) =>
     request.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})(?:;|$)`))?.[1];
-  const readToken = request => readCookie(request, 'hall_session');
-  const readGoogleToken = request => readCookie(request, 'hall_oidc');
+  const readToken = (request) => readCookie(request, 'hall_session');
+  const readGoogleToken = (request) => readCookie(request, 'hall_oidc');
   const setSession = async (request, response, result) => {
     await accounts.logout(readToken(request));
     response.cookie('hall_session', result.token, { ...cookie, maxAge: result.maxAge });
@@ -32,7 +35,8 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
     if (request.method === 'POST') {
       const fetchSite = request.get('Sec-Fetch-Site');
       const origin = request.get('Origin');
-      const expectedOrigin = publicOrigin ?? `${secureCookies ? 'https' : request.protocol}://${request.get('Host')}`;
+      const expectedOrigin =
+        publicOrigin ?? `${secureCookies ? 'https' : request.protocol}://${request.get('Host')}`;
       if ((fetchSite && fetchSite !== 'same-origin') || (origin && origin !== expectedOrigin)) {
         return response.sendStatus(403);
       }
@@ -48,7 +52,9 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
         const { email, password } = request.body ?? {};
         const result = await accounts[action](email, password);
         if (result.error) {
-          return response.status(action === 'login' ? 401 : 400).render('auth', { action, error: result.error });
+          return response
+            .status(action === 'login' ? 401 : 400)
+            .render('auth', { action, error: result.error });
         }
         await setSession(request, response, result);
         return response.redirect(303, '/halls');
@@ -60,10 +66,15 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
 
   for (const mode of ['login', 'link', 'password']) {
     app.post(`/auth/google/${mode}`, async (request, response, next) => {
-      if (!google) return response.status(503).render('message', { message: 'Google sign-in is unavailable.' });
+      if (!google)
+        return response.status(503).render('message', { message: 'Google sign-in is unavailable.' });
       try {
         const result = await accounts.beginGoogle(
-          mode, readToken(request), google, readGoogleToken(request), request.body?.password,
+          mode,
+          readToken(request),
+          google,
+          readGoogleToken(request),
+          request.body?.password,
         );
         if (result.error) return response.status(401).render('message', { message: result.error });
         response.cookie('hall_oidc', result.browserToken, { ...cookie, maxAge: result.maxAge });
@@ -79,8 +90,11 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
     response.clearCookie('hall_oidc', cookie);
     try {
       const result = await accounts.finishGoogle({
-        state: request.query.state, code: request.query.code, browserToken: readGoogleToken(request),
-        token: readToken(request), provider: google,
+        state: request.query.state,
+        code: request.query.code,
+        browserToken: readGoogleToken(request),
+        token: readToken(request),
+        provider: google,
       });
       if (result.error) return response.status(400).render('message', { message: result.error });
       if (result.mode) return response.redirect(303, '/account');
@@ -121,15 +135,20 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
       return response.status(503).json({ status: 'unavailable' });
     }
   });
-  app.use('/api/halls', (request, response, next) => {
-    if (!request.userId) {
-      return response.status(401).json({ error: 'Sign in to view the hall catalog.' });
-    }
-    return next();
-  }, createCatalogRouter(catalog, modelSearch));
+  app.use(
+    '/api/halls',
+    (request, response, next) => {
+      if (!request.userId) {
+        return response.status(401).json({ error: 'Sign in to view the hall catalog.' });
+      }
+      return next();
+    },
+    createCatalogRouter(catalog, modelSearch),
+  );
   app.use('/api/bookings', createBookingRouter(bookings));
-  app.get('/bookings', (request, response) => request.userId
-    ? response.render('bookings') : response.redirect('/login'));
+  app.get('/bookings', (request, response) =>
+    request.userId ? response.render('bookings') : response.redirect('/login'),
+  );
   function catalogPage(request, response) {
     if (!request.userId) return response.redirect('/login');
     return response.render('catalog', {

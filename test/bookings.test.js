@@ -19,7 +19,7 @@ function setup(t, filename = ':memory:') {
   return { db, bookings: createBookingService(createBookingRepository(db), () => now) };
 }
 
-test('AC-5 creates one confirmed booking visible to its owner', async t => {
+test('AC-5 creates one confirmed booking visible to its owner', async (t) => {
   const { db, bookings } = setup(t);
   const result = await bookings.createBooking(1, interval);
   assert.equal(result.value.status, 'confirmed');
@@ -29,7 +29,7 @@ test('AC-5 creates one confirmed booking visible to its owner', async t => {
   assert.equal((await bookings.createBooking(1, { ...interval, hallId: 99 })).code, 'not_found');
 });
 
-test('AC-6 simultaneous writers on separate connections produce one booking and one conflict', async t => {
+test('AC-6 simultaneous writers on separate connections produce one booking and one conflict', async (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'hall-booking-test-'));
   const filename = join(directory, 'test.sqlite');
   const { db } = setup(t, filename);
@@ -52,45 +52,59 @@ test('AC-6 simultaneous writers on separate connections produce one booking and 
     }
     })();
   `;
-  const writers = [1, 2].map(userId => new Worker(source, {
-    eval: true,
-    workerData: {
-      filename, userId, gate, now, interval,
-      database: require.resolve('../src/data/database'),
-      repository: require.resolve('../src/data/bookings'),
-      service: require.resolve('../src/services/bookings'),
-    },
-  }));
-  t.after(() => Promise.all(writers.map(writer => writer.terminate())));
-  await Promise.all(writers.map(writer => once(writer, 'message')));
-  const results = Promise.all(writers.map(writer => once(writer, 'message')));
-  const exits = Promise.all(writers.map(writer => once(writer, 'exit')));
+  const writers = [1, 2].map(
+    (userId) =>
+      new Worker(source, {
+        eval: true,
+        workerData: {
+          filename,
+          userId,
+          gate,
+          now,
+          interval,
+          database: require.resolve('../src/data/database'),
+          repository: require.resolve('../src/data/bookings'),
+          service: require.resolve('../src/services/bookings'),
+        },
+      }),
+  );
+  t.after(() => Promise.all(writers.map((writer) => writer.terminate())));
+  await Promise.all(writers.map((writer) => once(writer, 'message')));
+  const results = Promise.all(writers.map((writer) => once(writer, 'message')));
+  const exits = Promise.all(writers.map((writer) => once(writer, 'exit')));
   Atomics.store(gate, 0, 1);
   Atomics.notify(gate, 0);
-  const outcomes = (await results).map(([result]) => result.ok ? 'created' : result.code).sort();
+  const outcomes = (await results).map(([result]) => (result.ok ? 'created' : result.code)).sort();
   await exits;
   assert.deepEqual(outcomes, ['conflict', 'created']);
   assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 1);
 });
 
-test('AC-7 allows adjacent intervals and rejects an overlapping direct update', async t => {
+test('AC-7 allows adjacent intervals and rejects an overlapping direct update', async (t) => {
   const { db, bookings } = setup(t);
   const first = (await bookings.createBooking(1, interval)).value;
-  const second = (await bookings.createBooking(2, {
-    ...interval, startAt: interval.endAt, endAt: '2027-01-15T12:00:00+02:00',
-  })).value;
+  const second = (
+    await bookings.createBooking(2, {
+      ...interval,
+      startAt: interval.endAt,
+      endAt: '2027-01-15T12:00:00+02:00',
+    })
+  ).value;
   assert.equal(first.endAt, second.startAt);
-  assert.throws(() => db.prepare('UPDATE bookings SET start_at = ? WHERE id = ?')
-    .run(Date.parse(first.startAt), second.id), /booking_overlap/);
+  assert.throws(
+    () =>
+      db.prepare('UPDATE bookings SET start_at = ? WHERE id = ?').run(Date.parse(first.startAt), second.id),
+    /booking_overlap/,
+  );
 });
 
-test('AC-8 rejects invalid intervals without writing a booking', async t => {
+test('AC-8 rejects invalid intervals without writing a booking', async (t) => {
   const { db, bookings } = setup(t);
   assert.equal((await bookings.createBooking(1, { ...interval, endAt: interval.startAt })).code, 'invalid');
   assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 0);
 });
 
-test('AC-9 only the owner can cancel, and cancellation frees the interval', async t => {
+test('AC-9 only the owner can cancel, and cancellation frees the interval', async (t) => {
   const { bookings } = setup(t);
   const { id } = (await bookings.createBooking(1, interval)).value;
   assert.equal((await bookings.cancelBooking(2, id)).code, 'not_found');
@@ -102,7 +116,7 @@ test('AC-9 only the owner can cancel, and cancellation frees the interval', asyn
   assert.equal((await bookings.createBooking(2, interval)).ok, true);
 });
 
-test('AC-17 requests without a session cannot create, list or cancel bookings', async t => {
+test('AC-17 requests without a session cannot create, list or cancel bookings', async (t) => {
   const { bookings } = setup(t);
   assert.equal((await bookings.createBooking(undefined, interval)).code, 'unauthenticated');
   assert.equal((await bookings.listMyBookings(undefined)).code, 'unauthenticated');

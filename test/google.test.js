@@ -8,9 +8,11 @@ const { createGoogleProvider } = require('../src/services/google-oidc');
 
 const identity = { subject: 'google-subject', email: 'user@example.test', emailVerified: true };
 const password = 'example password only';
-const fakeGoogle = subject => ({
+const fakeGoogle = (subject) => ({
   authorizationUrl: ({ state }) => `https://example.test/?state=${state}`,
-  async exchange() { return subject; },
+  async exchange() {
+    return subject;
+  },
 });
 
 function setup(t, now = Date.now) {
@@ -20,14 +22,17 @@ function setup(t, now = Date.now) {
   async function begin(mode, token, provider) {
     const step = await accounts.beginGoogle(mode, token, provider, undefined, password);
     return {
-      state: new URL(step.url).searchParams.get('state'), code: 'test-code',
-      browserToken: step.browserToken, token, provider,
+      state: new URL(step.url).searchParams.get('state'),
+      code: 'test-code',
+      browserToken: step.browserToken,
+      token,
+      provider,
     };
   }
   return { db, accounts, begin };
 }
 
-test('AC-3 matching email requires explicit linking; Google sub and password then resolve to one user', async t => {
+test('AC-3 matching email requires explicit linking; Google sub and password then resolve to one user', async (t) => {
   const { db, accounts, begin } = setup(t);
   const google = fakeGoogle(identity);
   const { token } = await accounts.register(identity.email, password);
@@ -48,7 +53,7 @@ test('AC-3 matching email requires explicit linking; Google sub and password the
   assert.equal(db.prepare('SELECT count(*) AS n FROM external_identities').get().n, 1);
 });
 
-test('AC-3 rejects unverified email, links only the current account and requires Google confirmation to set a password', async t => {
+test('AC-3 rejects unverified email, links only the current account and requires Google confirmation to set a password', async (t) => {
   const { accounts, begin } = setup(t);
   const google = fakeGoogle(identity);
   const unverified = fakeGoogle({ ...identity, emailVerified: false });
@@ -59,11 +64,14 @@ test('AC-3 rejects unverified email, links only the current account and requires
   assert.ok((await accounts.setPassword(token, password)).error);
   assert.equal((await accounts.finishGoogle(await begin('password', token, google))).mode, 'password');
   assert.equal((await accounts.setPassword(token, password)).ok, true);
-  assert.equal(await accounts.getUserId((await accounts.login(identity.email, password)).token), await accounts.getUserId(token));
+  assert.equal(
+    await accounts.getUserId((await accounts.login(identity.email, password)).token),
+    await accounts.getUserId(token),
+  );
   assert.ok((await accounts.setPassword(token, password)).error);
 });
 
-test('AC-3 a linking callback cannot be completed in a different or expired local session', async t => {
+test('AC-3 a linking callback cannot be completed in a different or expired local session', async (t) => {
   const { db, accounts, begin } = setup(t);
   const google = fakeGoogle(identity);
   const { token } = await accounts.register(identity.email, password);
@@ -82,9 +90,14 @@ test('AC-3 Google adapter validates the signature, claims and nonce without cont
   const nowSeconds = now / 1000;
   const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'test' })).toString('base64url');
   const claims = {
-    iss: 'https://accounts.google.com', aud: 'test-client', sub: identity.subject,
-    email: identity.email, email_verified: true, nonce: 'test-nonce',
-    iat: nowSeconds, exp: nowSeconds + 60,
+    iss: 'https://accounts.google.com',
+    aud: 'test-client',
+    sub: identity.subject,
+    email: identity.email,
+    email_verified: true,
+    nonce: 'test-nonce',
+    iat: nowSeconds,
+    exp: nowSeconds + 60,
   };
   function token(overrides, validSignature = true, tokenHeader = header) {
     const payload = Buffer.from(JSON.stringify({ ...claims, ...overrides })).toString('base64url');
@@ -94,11 +107,19 @@ test('AC-3 Google adapter validates the signature, claims and nonce without cont
   let idToken = token({});
   let upstreamStatus = 200;
   const provider = createGoogleProvider({
-    clientId: 'test-client', clientSecret: 'test-placeholder', redirectUri: 'http://localhost:3000/auth/google/callback',
+    clientId: 'test-client',
+    clientSecret: 'test-placeholder',
+    redirectUri: 'http://localhost:3000/auth/google/callback',
     now: () => now,
-    fetchJson: async url => new Response(JSON.stringify(url.endsWith('/token')
-      ? { id_token: idToken } : { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test' }] }),
-    { status: upstreamStatus }),
+    fetchJson: async (url) =>
+      new Response(
+        JSON.stringify(
+          url.endsWith('/token')
+            ? { id_token: idToken }
+            : { keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test' }] },
+        ),
+        { status: upstreamStatus },
+      ),
   });
   const input = { code: 'test-code', nonce: 'test-nonce', verifier: 'test-verifier' };
   assert.equal(createGoogleProvider({}), null);
@@ -113,9 +134,15 @@ test('AC-3 Google adapter validates the signature, claims and nonce without cont
   idToken = token({ auth_time: nowSeconds });
   assert.deepEqual(await provider.exchange({ ...input, mode: 'password' }), identity);
   for (const invalid of [
-    token({}, false), token({ aud: 'wrong' }), token({ nonce: 'wrong' }),
-    token({ exp: nowSeconds }), token({ email_verified: false }), token({ azp: 'wrong' }),
-    undefined, 'incomplete', token({}, true, Buffer.from('{"alg":"none"}').toString('base64url')),
+    token({}, false),
+    token({ aud: 'wrong' }),
+    token({ nonce: 'wrong' }),
+    token({ exp: nowSeconds }),
+    token({ email_verified: false }),
+    token({ azp: 'wrong' }),
+    undefined,
+    'incomplete',
+    token({}, true, Buffer.from('{"alg":"none"}').toString('base64url')),
     token({}, true, Buffer.from('{"alg":"RS256","kid":"unknown"}').toString('base64url')),
   ]) {
     idToken = invalid;
@@ -125,10 +152,10 @@ test('AC-3 Google adapter validates the signature, claims and nonce without cont
   await assert.rejects(() => provider.exchange(input), /Google request failed/);
 });
 
-test('AC-3 rejects invalid callbacks, duplicate links and expired password setup', async t => {
+test('AC-3 rejects invalid callbacks, duplicate links and expired password setup', async (t) => {
   const clock = Date.now();
   let validClockReads = Infinity;
-  const { accounts, begin } = setup(t, () => validClockReads-- > 0 ? clock : clock + 6 * 60 * 1000);
+  const { accounts, begin } = setup(t, () => (validClockReads-- > 0 ? clock : clock + 6 * 60 * 1000));
   const local = await accounts.register(identity.email, password);
   const google = fakeGoogle(identity);
   assert.equal(await accounts.settings(), null);
@@ -138,14 +165,26 @@ test('AC-3 rejects invalid callbacks, duplicate links and expired password setup
   assert.ok((await accounts.login(identity.email, 'x'.repeat(129))).error);
   assert.ok((await accounts.setPassword(local.token, 'short')).error);
   assert.ok((await accounts.finishGoogle({})).error);
-  const unavailable = { ...google, async exchange() { throw new Error('test provider unavailable'); } };
+  const unavailable = {
+    ...google,
+    async exchange() {
+      throw new Error('test provider unavailable');
+    },
+  };
   assert.ok((await accounts.finishGoogle(await begin('login', undefined, unavailable))).error);
   const attempt = await begin('link', local.token, google);
   const restarted = await accounts.beginGoogle('link', local.token, google, attempt.browserToken, password);
   assert.ok((await accounts.finishGoogle(attempt)).error);
-  assert.equal((await accounts.finishGoogle({
-    ...attempt, state: new URL(restarted.url).searchParams.get('state'), browserToken: restarted.browserToken,
-  })).mode, 'link');
+  assert.equal(
+    (
+      await accounts.finishGoogle({
+        ...attempt,
+        state: new URL(restarted.url).searchParams.get('state'),
+        browserToken: restarted.browserToken,
+      })
+    ).mode,
+    'link',
+  );
   assert.equal((await accounts.finishGoogle(await begin('link', local.token, google))).mode, 'link');
   const otherIdentity = fakeGoogle({ ...identity, subject: 'alternate' });
   assert.ok((await accounts.finishGoogle(await begin('link', local.token, otherIdentity))).error);
@@ -158,7 +197,10 @@ test('AC-3 rejects invalid callbacks, duplicate links and expired password setup
 
   const providerOnly = fakeGoogle({ ...identity, subject: 'provider-only', email: 'provider@example.test' });
   const account = await accounts.finishGoogle(await begin('login', undefined, providerOnly));
-  assert.equal((await accounts.finishGoogle(await begin('password', account.token, providerOnly))).mode, 'password');
+  assert.equal(
+    (await accounts.finishGoogle(await begin('password', account.token, providerOnly))).mode,
+    'password',
+  );
   validClockReads = 2; // The session expires between the settings check and the write transaction.
   assert.ok((await accounts.setPassword(account.token, password)).error);
 });

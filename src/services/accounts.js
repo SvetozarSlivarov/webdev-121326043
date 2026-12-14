@@ -3,12 +3,13 @@ const { promisify } = require('node:util');
 
 const deriveKey = promisify(scrypt);
 const sessionLifetime = 8 * 60 * 60 * 1000;
-const sessionHash = token => createHash('sha256').update(token).digest('hex');
+const sessionHash = (token) => createHash('sha256').update(token).digest('hex');
 const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const isToken = token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+const isToken = (token) => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
 const newToken = () => randomBytes(32).toString('hex');
-const validPassword = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
-const normalizeEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+const validPassword = (password) =>
+  typeof password === 'string' && password.length >= 12 && password.length <= 128;
+const normalizeEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
 
 async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
@@ -43,7 +44,7 @@ function createAccountService(repository, now = Date.now) {
       const error = { error: 'Invalid email or password.' };
       if (typeof rawEmail !== 'string') return error;
       const user = await repository.findUser(rawEmail.trim().toLowerCase());
-      return await matchesPassword(user, password) ? signIn(user.id) : error;
+      return (await matchesPassword(user, password)) ? signIn(user.id) : error;
     },
     async getUserId(token) {
       return isToken(token) ? (await repository.findSession(sessionHash(token), now()))?.userId : undefined;
@@ -53,11 +54,14 @@ function createAccountService(repository, now = Date.now) {
     },
     async beginGoogle(mode, token, provider, previousBrowserToken, password) {
       const hash = isToken(token) ? sessionHash(token) : null;
-      const session = hash && await repository.findSession(hash, now());
+      const session = hash && (await repository.findSession(hash, now()));
       if (mode !== 'login' && !session) {
         return { error: 'Sign in before changing account settings.' };
       }
-      if (mode === 'link' && !await matchesPassword(await repository.findUserById(session.userId), password)) {
+      if (
+        mode === 'link' &&
+        !(await matchesPassword(await repository.findUserById(session.userId), password))
+      ) {
         return { error: 'Enter your current password to link Google.' };
       }
       const state = newToken();
@@ -66,9 +70,20 @@ function createAccountService(repository, now = Date.now) {
       const browserToken = newToken();
       const maxAge = 10 * 60 * 1000;
       const saved = await repository.atomic(async () => {
-        if (mode !== 'login' && !await repository.findSession(hash, now())) return false;
-        await repository.clearAttempts(now(), isToken(previousBrowserToken) ? sessionHash(previousBrowserToken) : '');
-        await repository.saveAttempt(state, sessionHash(browserToken), nonce, verifier, mode, mode === 'login' ? null : hash, now() + maxAge);
+        if (mode !== 'login' && !(await repository.findSession(hash, now()))) return false;
+        await repository.clearAttempts(
+          now(),
+          isToken(previousBrowserToken) ? sessionHash(previousBrowserToken) : '',
+        );
+        await repository.saveAttempt(
+          state,
+          sessionHash(browserToken),
+          nonce,
+          verifier,
+          mode,
+          mode === 'login' ? null : hash,
+          now() + maxAge,
+        );
         return true;
       });
       if (!saved) return { error: 'Sign in before changing account settings.' };
@@ -79,17 +94,30 @@ function createAccountService(repository, now = Date.now) {
       if (!isToken(state) || !isToken(browserToken)) return failure;
       const attempt = await repository.consumeAttempt(state, sessionHash(browserToken), now());
       if (!attempt || typeof code !== 'string' || !code) return failure;
-      if (attempt.sessionHash && (!isToken(token) || sessionHash(token) !== attempt.sessionHash)) return failure;
+      if (attempt.sessionHash && (!isToken(token) || sessionHash(token) !== attempt.sessionHash))
+        return failure;
 
       let identity;
       try {
-        identity = await provider.exchange({ code, nonce: attempt.nonce, verifier: attempt.verifier, mode: attempt.mode });
+        identity = await provider.exchange({
+          code,
+          nonce: attempt.nonce,
+          verifier: attempt.verifier,
+          mode: attempt.mode,
+        });
       } catch {
         return failure;
       }
       const email = normalizeEmail(identity?.email);
-      if (identity?.emailVerified !== true || !emailFormat.test(email) || email.length > 254
-        || typeof identity.subject !== 'string' || !identity.subject || identity.subject.length > 255) return failure;
+      if (
+        identity?.emailVerified !== true ||
+        !emailFormat.test(email) ||
+        email.length > 254 ||
+        typeof identity.subject !== 'string' ||
+        !identity.subject ||
+        identity.subject.length > 255
+      )
+        return failure;
 
       return repository.atomic(async () => {
         const linked = await repository.findIdentity('google', identity.subject);
@@ -112,7 +140,7 @@ function createAccountService(repository, now = Date.now) {
           return { mode: 'password' };
         }
         if (linked?.userId === user.id) return { mode: 'link' };
-        if (linked || user.email !== email || await repository.findUserIdentity('google', user.id)) {
+        if (linked || user.email !== email || (await repository.findUserIdentity('google', user.id))) {
           return { error: 'This Google account could not be linked to your current account.' };
         }
         await repository.linkIdentity('google', identity.subject, user.id);
@@ -131,11 +159,16 @@ function createAccountService(repository, now = Date.now) {
     },
     async setPassword(token, password) {
       if (!validPassword(password)) return { error: 'Use a password of 12 to 128 characters.' };
-      if (!(await this.settings(token))?.canSetPassword) return { error: 'Confirm your Google account first.' };
+      if (!(await this.settings(token))?.canSetPassword)
+        return { error: 'Confirm your Google account first.' };
       const hash = await hashPassword(password);
       return repository.atomic(async () => {
         const session = await repository.findSession(sessionHash(token), now());
-        if (!session || !(session.passwordSetupUntil > now()) || !await repository.setPassword(hash, session.userId)) {
+        if (
+          !session ||
+          !(session.passwordSetupUntil > now()) ||
+          !(await repository.setPassword(hash, session.userId))
+        ) {
           return { error: 'Confirm your Google account first.' };
         }
         await repository.permitPasswordSetup(null, sessionHash(token));

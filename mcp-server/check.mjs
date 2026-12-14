@@ -99,44 +99,89 @@ for (const step of steps) {
     check(
       step.name,
       Boolean(r?.protocolVersion && r?.serverInfo?.name && r?.capabilities?.tools),
-      r ? 'result needs protocolVersion, serverInfo.name and capabilities.tools' : `got an error: ${reply.error?.message ?? '?'}`,
+      r
+        ? 'result needs protocolVersion, serverInfo.name and capabilities.tools'
+        : `got an error: ${reply.error?.message ?? '?'}`,
     );
   } else if (step.expect === 'tools') {
     const tools = reply.result?.tools;
     const found = Array.isArray(tools) && tools.find((t) => t.name === 'find_lecture');
     const schema = found?.inputSchema;
     const described = typeof found?.description === 'string' && found.description.length >= 20;
-    check(step.name, Boolean(found), Array.isArray(tools) ? 'no tool named find_lecture' : 'result.tools is not an array');
-    check('find_lecture has an input schema', Boolean(schema?.properties?.number), 'inputSchema.properties.number is missing');
-    check('find_lecture has a real description', described, 'write a description a model can choose by, at least 20 characters');
-    check('a second tool of your own', Array.isArray(tools) && tools.length >= 2, `found ${tools?.length ?? 0} tool(s)`);
+    check(
+      step.name,
+      Boolean(found),
+      Array.isArray(tools) ? 'no tool named find_lecture' : 'result.tools is not an array',
+    );
+    check(
+      'find_lecture has an input schema',
+      Boolean(schema?.properties?.number),
+      'inputSchema.properties.number is missing',
+    );
+    check(
+      'find_lecture has a real description',
+      described,
+      'write a description a model can choose by, at least 20 characters',
+    );
+    check(
+      'a second tool of your own',
+      Array.isArray(tools) && tools.length >= 2,
+      `found ${tools?.length ?? 0} tool(s)`,
+    );
     // The description is the only thing the model reads when it decides which tool to call,
     // so the rule that applies to find_lecture applies to every tool you add later too.
-    const thin = (Array.isArray(tools) ? tools : []).filter((t) => typeof t?.description !== 'string' || t.description.length < 20);
+    const thin = (Array.isArray(tools) ? tools : []).filter(
+      (t) => typeof t?.description !== 'string' || t.description.length < 20,
+    );
     check(
       'every tool has a real description',
       Array.isArray(tools) && thin.length === 0,
-      thin.length ? `${thin.map((t) => t?.name ?? '(unnamed)').join(', ')}: a model picks a tool by reading this` : '',
+      thin.length
+        ? `${thin.map((t) => t?.name ?? '(unnamed)').join(', ')}: a model picks a tool by reading this`
+        : '',
     );
   } else if (step.expect === 'lecture') {
     const text = reply.result?.content?.[0]?.text ?? '';
     const wanted = lectures.find((l) => l.number === step.message.params.arguments.number);
-    check(step.name, text.includes(wanted.title), text ? `expected the title of lecture ${wanted.number} in the text` : 'result.content[0].text is missing');
+    check(
+      step.name,
+      text.includes(wanted.title),
+      text
+        ? `expected the title of lecture ${wanted.number} in the text`
+        : 'result.content[0].text is missing',
+    );
   } else if (step.expect === 'tool-error') {
     const flagged = reply.result?.isError === true;
-    check(step.name, flagged, reply.error ? 'a tool that ran and failed returns a result with isError, not a JSON-RPC error' : 'result.isError should be true');
+    check(
+      step.name,
+      flagged,
+      reply.error
+        ? 'a tool that ran and failed returns a result with isError, not a JSON-RPC error'
+        : 'result.isError should be true',
+    );
   } else if (step.expect === 'code') {
-    check(step.name, reply.error?.code === step.code, reply.error ? `got code ${reply.error.code}, expected ${step.code}` : 'expected an error object, got a result');
+    check(
+      step.name,
+      reply.error?.code === step.code,
+      reply.error
+        ? `got code ${reply.error.code}, expected ${step.code}`
+        : 'expected an error object, got a result',
+    );
   }
 }
 
 child.stdin.end();
 child.kill();
 
-check('nothing but protocol on stdout', junk.length === 0, junk.length ? `saw ${junk.length} non-JSON line(s), first: ${junk[0].slice(0, 60)}` : '');
+check(
+  'nothing but protocol on stdout',
+  junk.length === 0,
+  junk.length ? `saw ${junk.length} non-JSON line(s), first: ${junk[0].slice(0, 60)}` : '',
+);
 
 const failed = results.filter((r) => !r.ok);
-for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok || !r.detail ? '' : `\n       ${r.detail}`}`);
+for (const r of results)
+  console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok || !r.detail ? '' : `\n       ${r.detail}`}`);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
 
 // A server that never starts answers nothing, and "no reply arrived" on every line
@@ -147,8 +192,10 @@ if (failed.length && errorOutput.trim()) {
   for (const line of lines.slice(0, 12)) console.log(`   ${line}`);
   if (lines.length > 12) console.log(`   ... ${lines.length - 12} more line(s)`);
   // Only a server that stopped has crashed. One that is still running is just logging, as it should.
-  if (exit) console.log('Read that first: a server that crashes fails every check after the crash for one reason.');
+  if (exit)
+    console.log('Read that first: a server that crashes fails every check after the crash for one reason.');
 }
 
-if (failed.length) console.log('Fix the failures above yourself. The agent may explain a message, but not write the handler.');
+if (failed.length)
+  console.log('Fix the failures above yourself. The agent may explain a message, but not write the handler.');
 process.exit(failed.length ? 1 : 0);

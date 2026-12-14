@@ -3,7 +3,9 @@ const { repositoryDatabase } = require('./repository-database');
 function createAccountRepository(database) {
   const db = repositoryDatabase(database);
   const findUser = db.prepare('SELECT id, password_hash AS "passwordHash" FROM users WHERE email = ?');
-  const findUserById = db.prepare('SELECT id, email, password_hash AS "passwordHash" FROM users WHERE id = ?');
+  const findUserById = db.prepare(
+    'SELECT id, email, password_hash AS "passwordHash" FROM users WHERE id = ?',
+  );
   const createUser = db.prepare(`
     INSERT INTO users (email, password_hash) VALUES (?, ?)
     ON CONFLICT (email) DO NOTHING RETURNING id
@@ -14,9 +16,15 @@ function createAccountRepository(database) {
     FROM sessions WHERE id_hash = ? AND expires_at > ?
   `);
   const deleteSession = db.prepare('DELETE FROM sessions WHERE id_hash = ?');
-  const findIdentity = db.prepare('SELECT user_id AS "userId" FROM external_identities WHERE provider = ? AND subject = ?');
-  const findUserIdentity = db.prepare('SELECT subject FROM external_identities WHERE provider = ? AND user_id = ?');
-  const linkIdentity = db.prepare('INSERT INTO external_identities (provider, subject, user_id) VALUES (?, ?, ?)');
+  const findIdentity = db.prepare(
+    'SELECT user_id AS "userId" FROM external_identities WHERE provider = ? AND subject = ?',
+  );
+  const findUserIdentity = db.prepare(
+    'SELECT subject FROM external_identities WHERE provider = ? AND user_id = ?',
+  );
+  const linkIdentity = db.prepare(
+    'INSERT INTO external_identities (provider, subject, user_id) VALUES (?, ?, ?)',
+  );
   const saveAttempt = db.prepare(`
     INSERT INTO oidc_attempts (state, browser_hash, nonce, verifier, mode, session_hash, expires_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -29,12 +37,12 @@ function createAccountRepository(database) {
   const permitPasswordSetup = db.prepare('UPDATE sessions SET password_setup_until = ? WHERE id_hash = ?');
   const setPassword = db.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND password_hash IS NULL');
   return {
-    findUser: email => findUser.get(email),
-    findUserById: id => findUserById.get(id),
+    findUser: (email) => findUser.get(email),
+    findUserById: (id) => findUserById.get(id),
     createUser: (email, hash) => createUser.get(email, hash),
     createSession: (idHash, userId, expiresAt) => createSession.run(idHash, userId, expiresAt),
     findSession: (idHash, now) => findSession.get(idHash, now),
-    deleteSession: idHash => deleteSession.run(idHash),
+    deleteSession: (idHash) => deleteSession.run(idHash),
     findIdentity: (provider, subject) => findIdentity.get(provider, subject),
     findUserIdentity: (provider, userId) => findUserIdentity.get(provider, userId),
     linkIdentity: (provider, subject, userId) => linkIdentity.run(provider, subject, userId),
@@ -43,7 +51,7 @@ function createAccountRepository(database) {
     clearAttempts: (now, browserHash) => clearAttempts.run(now, browserHash),
     permitPasswordSetup: (until, sessionHash) => permitPasswordSetup.run(until, sessionHash),
     setPassword: async (hash, userId) => (await setPassword.run(hash, userId)).changes === 1,
-    atomic: work => db.transaction(work, 'accounts'),
+    atomic: (work) => db.transaction(work, 'accounts'),
   };
 }
 

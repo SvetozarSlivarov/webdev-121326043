@@ -13,20 +13,30 @@
       <p>Find and reserve a room for your next class or group meeting.</p>
     </aside>
     <section class="entry-form">
-    <h1><%= action === 'login' ? 'Sign in' : 'Register' %></h1>
-    <% if (error) { %><p role="alert"><%= error %></p><% } %>
-    <form method="post" action="/<%= action %>">
-      <label>Email <input name="email" type="email" autocomplete="username" required></label>
-      <label>Password
-        <input name="password" type="password" maxlength="128"
-          autocomplete="<%= action === 'login' ? 'current-password' : 'new-password' %>" required>
-      </label>
-      <button><%= action === 'login' ? 'Sign in' : 'Create account' %></button>
-    </form>
-    <% if (googleEnabled) { %>
-      <form method="post" action="/auth/google/login"><button>Continue with Google</button></form>
-    <% } %>
-    <p><a href="/<%= action === 'login' ? 'register' : 'login' %>"><%= action === 'login' ? 'Create account' : 'Sign in' %></a></p>
+      <h1><%= action === 'login' ? 'Sign in' : 'Register' %></h1>
+      <% if (error) { %>
+        <p role="alert"><%= error %></p>
+      <% } %>
+      <form method="post" action="/<%= action %>">
+        <label>
+          Email
+          <input name="email" type="email" autocomplete="username" required>
+        </label>
+        <label>
+          Password
+          <input name="password" type="password" maxlength="128"
+            autocomplete="<%= action === 'login' ? 'current-password' : 'new-password' %>" required>
+        </label>
+        <button><%= action === 'login' ? 'Sign in' : 'Create account' %></button>
+      </form>
+      <% if (googleEnabled) { %>
+        <form method="post" action="/auth/google/login">
+          <button>Continue with Google</button>
+        </form>
+      <% } %>
+      <p>
+        <a href="/<%= action === 'login' ? 'register' : 'login' %>"><%= action === 'login' ? 'Create account' : 'Sign in' %></a>
+      </p>
     </section>
   </main>
 </body>

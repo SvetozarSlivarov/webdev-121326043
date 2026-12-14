@@ -4,7 +4,7 @@ const { openDatabase } = require('../src/data/database');
 const { createAccountRepository } = require('../src/data/accounts');
 const { createAccountService } = require('../src/services/accounts');
 
-test('AC-1 registers a hashed password and issues a new session at sign-in', async t => {
+test('AC-1 registers a hashed password and issues a new session at sign-in', async (t) => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   let now = 0;
@@ -28,15 +28,17 @@ test('AC-1 registers a hashed password and issues a new session at sign-in', asy
   assert.equal(await accounts.getUserId(), undefined);
 });
 
-test('AC-2 rejects incorrect and missing credentials without creating a session', async t => {
+test('AC-2 rejects incorrect and missing credentials without creating a session', async (t) => {
   const db = openDatabase(':memory:');
   t.after(() => db.close());
   const accounts = createAccountService(createAccountRepository(db));
   await accounts.register('user@example.test', 'example password only');
   db.prepare('INSERT INTO users (email) VALUES (?)').run('provider-only@example.test');
   for (const [email, password] of [
-    ['user@example.test', 'wrong password'], ['missing@example.test', 'example password only'],
-    ['provider-only@example.test', 'example password only'], [],
+    ['user@example.test', 'wrong password'],
+    ['missing@example.test', 'example password only'],
+    ['provider-only@example.test', 'example password only'],
+    [],
   ]) {
     assert.equal((await accounts.login(email, password)).error, 'Invalid email or password.');
   }

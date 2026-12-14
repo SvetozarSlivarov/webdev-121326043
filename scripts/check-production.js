@@ -9,8 +9,18 @@ const { DatabaseSync } = require('node:sqlite');
 
 async function verifyStart(database) {
   const child = spawn(process.execPath, ['--experimental-sqlite', 'src/server.js'], {
-    env: { ...process.env, NODE_ENV: 'production', PORT: '0', DATABASE_PATH: database, DATABASE_URL: '', RENDER: '',
-      GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', GOOGLE_REDIRECT_URI: '', GEMINI_API_KEY: '' },
+    env: {
+      ...process.env,
+      NODE_ENV: 'production',
+      PORT: '0',
+      DATABASE_PATH: database,
+      DATABASE_URL: '',
+      RENDER: '',
+      GOOGLE_CLIENT_ID: '',
+      GOOGLE_CLIENT_SECRET: '',
+      GOOGLE_REDIRECT_URI: '',
+      GEMINI_API_KEY: '',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const exit = once(child, 'close');
@@ -18,7 +28,9 @@ async function verifyStart(database) {
   try {
     const [line] = await Promise.race([
       once(output, 'line', { signal: AbortSignal.timeout(10000) }),
-      exit.then(([code]) => { throw new Error(`Production server exited with code ${code}.`); }),
+      exit.then(([code]) => {
+        throw new Error(`Production server exited with code ${code}.`);
+      }),
     ]);
     const port = line.match(/port (\d+)/)?.[1];
     assert.ok(port);
@@ -56,7 +68,7 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

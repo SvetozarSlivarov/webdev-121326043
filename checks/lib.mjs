@@ -19,7 +19,11 @@ export const section = (text, heading) => {
   if (start === -1) return null;
   const after = text.slice(start);
   const next = after.slice(after.indexOf('\n')).search(/^##\s/m);
-  return (next === -1 ? after.slice(after.indexOf('\n')) : after.slice(after.indexOf('\n'), after.indexOf('\n') + next)).trim();
+  return (
+    next === -1
+      ? after.slice(after.indexOf('\n'))
+      : after.slice(after.indexOf('\n'), after.indexOf('\n') + next)
+  ).trim();
 };
 
 /** lines that carry content, ignoring HTML comments and empty bullets */
@@ -73,7 +77,13 @@ export const json = (path) => {
 export const findFiles = (dir, test, depth = 4, out = []) => {
   if (!existsSync(dir) || depth < 0) return out;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === 'checks' || entry.name.startsWith('.')) continue;
+    if (
+      entry.name === 'node_modules' ||
+      entry.name === 'dist' ||
+      entry.name === 'checks' ||
+      entry.name.startsWith('.')
+    )
+      continue;
     const full = join(dir, entry.name);
     if (entry.isDirectory()) findFiles(full, test, depth - 1, out);
     else if (test(entry.name, full)) out.push(full);
@@ -82,8 +92,29 @@ export const findFiles = (dir, test, depth = 4, out = []) => {
 };
 
 const SOURCE = new Set([
-  '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.rb', '.go', '.java', '.cs', '.php',
-  '.html', '.css', '.svelte', '.vue', '.astro', '.sql', '.yml', '.yaml', '.json', '.md', '.sh',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.ts',
+  '.tsx',
+  '.jsx',
+  '.py',
+  '.rb',
+  '.go',
+  '.java',
+  '.cs',
+  '.php',
+  '.html',
+  '.css',
+  '.svelte',
+  '.vue',
+  '.astro',
+  '.sql',
+  '.yml',
+  '.yaml',
+  '.json',
+  '.md',
+  '.sh',
 ]);
 
 /** every source file in the project, so a check can ask "is this anywhere at all" */
@@ -118,7 +149,11 @@ export const grep = (pattern, { files = sources(), where = () => true } = {}) =>
 
 /** the source files that look like tests, by the usual naming conventions */
 export const testFiles = (dir = '.') =>
-  findFiles(dir, (name) => /(\.test\.|_test\.|\.spec\.)/.test(name) || /^test_.*\.(py|js|mjs|ts)$/.test(name), 5);
+  findFiles(
+    dir,
+    (name) => /(\.test\.|_test\.|\.spec\.)/.test(name) || /^test_.*\.(py|js|mjs|ts)$/.test(name),
+    5,
+  );
 
 /**
  * The AC-n ids declared in SPEC.md. The convention is `- [AC-3] ...` under
@@ -134,10 +169,19 @@ export const acceptanceIds = (spec) => {
 export const run = (cmd, args, { timeout = 180_000, cwd = '.' } = {}) => {
   try {
     const [executable, parameters] = resolveCommand(cmd, args);
-    const out = execFileSync(executable, parameters, { encoding: 'utf8', stdio: 'pipe', timeout, cwd, shell: false });
+    const out = execFileSync(executable, parameters, {
+      encoding: 'utf8',
+      stdio: 'pipe',
+      timeout,
+      cwd,
+      shell: false,
+    });
     return { code: 0, out };
   } catch (error) {
-    return { code: error.status ?? 1, out: `${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message) };
+    return {
+      code: error.status ?? 1,
+      out: `${error.stdout ?? ''}${error.stderr ?? ''}` || String(error.message),
+    };
   }
 };
 
@@ -185,7 +229,8 @@ export const secretScan = (dir = '.') => {
 export function report(title) {
   const failed = results.filter((r) => !r.ok);
   console.log(`${title}\n`);
-  for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok || !r.detail ? '' : `\n       ${r.detail}`}`);
+  for (const r of results)
+    console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.ok || !r.detail ? '' : `\n       ${r.detail}`}`);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
   console.log(
     failed.length
