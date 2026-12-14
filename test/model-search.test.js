@@ -91,6 +91,24 @@ test('AC-11 timeout aborts the fake client and manual catalog remains available'
   assert.equal(bookingCount(), 0);
 });
 
+test('AC-10 the default deadline allows a valid model response after three seconds', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let markStarted;
+  const started = new Promise(resolve => { markStarted = resolve; });
+  const { search } = setup(t, {
+    extract() {
+      return new Promise(resolve => {
+        setTimeout(() => resolve(criteria), 5000);
+        markStarted();
+      });
+    },
+  });
+  const result = search(request);
+  await started;
+  t.mock.timers.tick(5000);
+  assert.equal((await result).mode, 'results');
+});
+
 test('AC-11 invalid model output never produces suggestions or writes bookings', async t => {
   for (const output of [
     null, { ...criteria, hallId: 1 }, { ...criteria, minCapacity: '30' },

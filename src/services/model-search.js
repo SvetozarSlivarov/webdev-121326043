@@ -48,7 +48,7 @@ async function extractBeforeDeadline(client, input, timeoutMs) {
   }
 }
 
-function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 3000 }) {
+function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 12000 }) {
   return async function search({ description, consent }) {
     if (consent !== true || typeof description !== 'string'
       || !description.trim() || description.length > 300) {
