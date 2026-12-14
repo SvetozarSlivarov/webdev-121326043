@@ -23,16 +23,26 @@
     </section>
     <% if (!hallId) { %>
       <section class="panel model-panel" aria-labelledby="model-search-title">
-        <h2 id="model-search-title">Search by description</h2>
+        <div class="assistant-heading">
+          <span class="assistant-mark" aria-hidden="true">✦</span>
+          <div>
+            <h2 id="model-search-title">Find a hall with AI</h2>
+            <p id="model-search-help">Tell us when you need the hall, how many people are coming, and what equipment you need.</p>
+          </div>
+        </div>
+        <div class="assistant-example">
+          <span>Try an example</span>
+          <button type="button" class="button-secondary" id="model-example">A hall for 30 people with a projector tomorrow from 14:00 to 16:00.</button>
+        </div>
         <form id="model-search" method="post">
-          <label>What kind of hall do you need?
+          <label>Your hall request
             <textarea name="description" rows="3" maxlength="300" required
+              placeholder="For example, a room for 20 people on Friday morning"
               aria-describedby="model-search-help"></textarea>
           </label>
-          <p id="model-search-help">Example: Зала за 30 души с проектор във вторник следобед. Include hall requirements only.</p>
           <label class="checkbox"><input name="consent" type="checkbox" required>
             Send this description to Google to extract search criteria.</label>
-          <button type="submit" disabled>Find matching slots</button>
+          <button type="submit" disabled>Find available halls</button>
         </form>
         <p id="model-status" role="status"></p>
         <ul id="model-results" class="result-list"></ul>

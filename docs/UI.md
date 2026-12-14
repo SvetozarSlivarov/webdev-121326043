@@ -38,7 +38,7 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
   - how I checked: The Playwright Chrome keyboard run checked the computed outline of each focused control used in the scenario.
 - [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked: Playwright and Chrome 159.0.8154.58 read computed text and background colors. The browser audit script applied the WCAG relative luminance formula. The lowest sampled ratio was 7.05:1 at all three widths on the registration, catalog, hall detail and bookings screens.
+  - how I checked: Playwright and Chrome 159.0.8154.58 read computed text and background colors. The browser audit script applied the WCAG relative luminance formula. The lowest sampled ratio was 7.04:1 at all three widths on the registration, catalog, hall detail and bookings screens.
 - [x] **Every input has a label** a screen reader reads, not just placeholder text.
   - how I checked: Playwright checked labels for all visible inputs in the main flow and matched their names in Chrome's accessibility tree. This was an accessibility-tree check.
 - [x] **The page has a correct `<title>` and `lang`.**

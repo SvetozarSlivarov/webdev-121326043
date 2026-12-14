@@ -55,11 +55,46 @@ body { margin: 0; }
 .page-intro h1 { font-size: clamp(2rem, 6vw, 3.25rem); letter-spacing: -.035em; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: clamp(var(--space-4), 3vw, var(--space-8)); min-inline-size: 0; }
 .catalog-layout { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); align-items: start; gap: var(--space-4); }
-.model-panel { margin-bottom: var(--space-4); background: #f6fcf9; }
+.model-panel {
+  margin-bottom: var(--space-4);
+  border-color: #b6d5ca;
+  background: linear-gradient(140deg, #e9f8ef, #f8fcfb 65%);
+  background-color: #f8fcfb;
+}
+.assistant-heading { display: flex; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
+.assistant-heading h2 { margin-bottom: var(--space-1); }
+.assistant-heading p { color: var(--muted); }
+.assistant-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--target);
+  min-height: var(--target);
+  border-radius: var(--space-3);
+  color: white;
+  background: var(--accent);
+  font-size: var(--heading-size);
+}
+.assistant-example { display: grid; justify-items: start; gap: var(--space-1); margin-bottom: var(--space-4); }
+.assistant-example span { color: var(--muted); font-weight: 650; }
+.assistant-example button { text-align: left; }
+.model-panel form { border-top: 1px solid var(--border); padding-top: var(--space-4); }
 .model-panel textarea { width: min(100%, 38rem); }
 .model-panel label:not(.checkbox) { width: 100%; }
 .model-panel p { margin-block: 0; }
 .model-panel #model-status:not(:empty) { margin-top: var(--space-3); }
+.model-panel .is-loading::before {
+  content: '';
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  margin-inline-end: var(--space-2);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: assistant-spin .8s linear infinite;
+}
+@keyframes assistant-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .model-panel .is-loading::before { animation: none; } }
 .filter-panel input:not([type="checkbox"]) { width: 100%; }
 .filter-panel label:not(.checkbox), .filter-panel fieldset { width: 100%; box-sizing: border-box; }
 .status-text { color: var(--muted); }

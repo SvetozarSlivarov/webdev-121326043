@@ -144,17 +144,34 @@ test('AC-10 the adapter sends the documented input and parses JSON without a rea
   };
   const client = createModelClient({
     apiKey: 'test-placeholder',
+    model: 'gemini-3.8-flash',
     fetchResponse: async (_url, options) => {
       const body = JSON.parse(options.body);
       assert.deepEqual(JSON.parse(body.contents[0].parts[0].text), input);
       assert.equal(options.headers['x-goog-api-key'], 'test-placeholder');
       assert.equal(body.generationConfig.responseMimeType, 'application/json');
+      assert.deepEqual(body.generationConfig.thinkingConfig, { thinkingLevel: 'LOW' });
       return new Response(JSON.stringify({
         candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(criteria) }] } }],
       }));
     },
   });
   assert.deepEqual(await client.extract(input, { signal: new AbortController().signal }), criteria);
+});
+
+test('AC-10 a model override is sent without Gemini 3.8-specific settings', async () => {
+  const client = createModelClient({
+    apiKey: 'test-placeholder',
+    model: 'gemini-3.5-flash-lite',
+    fetchResponse: async (url, options) => {
+      assert.match(url, /gemini-3\.5-flash-lite:generateContent$/);
+      assert.equal(JSON.parse(options.body).generationConfig.thinkingConfig, undefined);
+      return new Response(JSON.stringify({
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(criteria) }] } }],
+      }));
+    },
+  });
+  assert.deepEqual(await client.extract({ description }, { signal: new AbortController().signal }), criteria);
 });
 
 test('AC-11 provider output that is incomplete, missing or invalid never becomes criteria', async () => {

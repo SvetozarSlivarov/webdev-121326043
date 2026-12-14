@@ -117,8 +117,10 @@ async function run(browser, url, width) {
       console.log('Catalog waterfall (path, start ms, duration ms):', JSON.stringify(waterfall));
     }
 
-    await tabTo(page, '#model-search textarea');
-    await page.keyboard.insertText('Зала за 30 души с проектор във вторник следобед');
+    await tabTo(page, '#model-example');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#model-search textarea').inputValue(),
+      'A hall for 30 people with a projector tomorrow from 14:00 to 16:00.');
     await tabTo(page, '#model-search input');
     await page.keyboard.press('Space');
     await tabTo(page, '#model-search button');
@@ -242,7 +244,7 @@ async function main() {
           throw new Error('Simulated model error.');
         }
         return { date: testDate, minCapacity: scenario === 2 ? 300 : 30,
-          equipment: ['Projector'], startMinute: 720, endMinute: 1080 };
+          equipment: ['Projector'], startMinute: 840, endMinute: 960 };
       },
     },
   });

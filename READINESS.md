@@ -44,15 +44,15 @@ Tested hashed passwords, expired sessions, Google token claims and signature wit
 ## Known gaps
 
 1. The public demo still uses ephemeral SQLite. The PostgreSQL 17 integration test verified migration replay, concurrent booking protection, persistence after restarting the app, and MCP/REST parity. Connecting Neon and verifying a public redeploy remain open.
-2. Google and Gemini require a live environment smoke test. Automated tests use controlled responses.
+2. Live Google sign-in still requires a smoke test. Gemini returned verified results on Render, but the tested Bulgarian request took 8.7 seconds, close enough to the 12-second limit for latency to matter.
 3. The course resource page and `PROJECT_BRIEF.md` were unavailable. The requirements comparison uses the course template, checked-in specification, CI and exercise checks.
 4. The UI audit covers Chrome and the main scenario. Labels were checked through the accessibility tree. A manual screen-reader session and testing on physical phones remain outside this audit. Exercise 5 still needs the actual peer review and test-first finding history.
 
 ## Model
 
-The app sends only the consented description, reference date, timezone, equipment labels and a fixed extraction instruction to Gemini. Account identifiers, session and booking records stay in the application. Missing configuration, timeout, provider errors including 429, and invalid output retain the manual search fallback. The adapter was verified with fake HTTP responses.
+The app sends only the consented description, reference date, timezone, equipment labels and a fixed extraction instruction to Gemini. Account identifiers, session and booking records stay in the application. Missing configuration, timeout, provider errors including 429, and invalid output retain the manual search fallback. The adapter was verified with fake HTTP responses. On 2026-12-14, a synthetic English request through the public REST endpoint returned one match in 0.9 seconds. A separate Playwright Chrome run submitted the equivalent Bulgarian description through the public UI and displayed one match in 8.7 seconds.
 
-The standard paid Gemini 3.8 Flash list rates on 2026-12-12 were $0.75 per million input tokens and $3.75 per million output tokens including thinking. An illustrative 300 input and 120 billed output tokens would cost about $0.000675. That is an estimate, since there was no live call. [Provider pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-flash)
+The standard paid Gemini 3.8 Flash list rates on 2026-12-12 were $0.75 per million input tokens and $3.75 per million output tokens including thinking. An illustrative 300 input and 120 billed output tokens would cost about $0.000675. The smoke tests did not measure billing or token usage. [Provider pricing](https://aistudio.google.com/docs/pricing#gemini-3.8-flash)
 
 ## MCP
 

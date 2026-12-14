@@ -3,10 +3,17 @@
   const feedback = document.querySelector('#model-status');
   const matches = document.querySelector('#model-results');
   const submit = form.querySelector('button');
+  const example = document.querySelector('#model-example');
+  const description = form.elements.namedItem('description');
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit',
   });
   const displayMinute = minute => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+  example.addEventListener('click', () => {
+    description.value = example.textContent.trim();
+    description.focus();
+  });
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
@@ -14,6 +21,7 @@
     submit.disabled = true;
     matches.replaceChildren();
     feedback.textContent = 'Checking availability…';
+    feedback.classList.add('is-loading');
     try {
       const result = await getJson('/api/halls/model-search', {
         method: 'POST',
@@ -45,6 +53,7 @@
     } catch {
       feedback.textContent = 'Search by description could not complete. Use the manual filters below.';
     } finally {
+      feedback.classList.remove('is-loading');
       form.elements.namedItem('consent').checked = false;
       submit.disabled = false;
     }

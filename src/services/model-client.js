@@ -20,6 +20,10 @@ function createModelClient({
   fetchResponse = fetch,
 } = {}) {
   if (!apiKey?.trim()) return null;
+  const generationConfig = { responseMimeType: 'application/json', maxOutputTokens: 1024 };
+  if (model === 'gemini-3.8-flash') {
+    generationConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+  }
 
   return {
     async extract(input, { signal }) {
@@ -44,7 +48,7 @@ function createModelClient({
               ].join(' ') }],
             },
             contents: [{ parts: [{ text: JSON.stringify(input) }] }],
-            generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 1024 },
+            generationConfig,
           }),
         },
       );
