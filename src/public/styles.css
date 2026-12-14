@@ -196,6 +196,20 @@ body {
 .status-text {
   color: var(--muted);
 }
+.account-profile {
+  margin-bottom: var(--space-4);
+}
+.account-profile dl {
+  margin: 0;
+}
+.account-profile dt {
+  color: var(--muted);
+}
+.account-profile dd {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
 .feedback:not(:empty) {
   padding: var(--space-2) var(--space-3);
   border-left: 3px solid var(--accent);

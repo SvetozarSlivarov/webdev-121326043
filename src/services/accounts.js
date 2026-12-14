@@ -152,6 +152,7 @@ function createAccountService(repository, now = Date.now) {
       if (!session) return null;
       const user = await repository.findUserById(session.userId);
       return {
+        email: user.email,
         linked: Boolean(await repository.findUserIdentity('google', user.id)),
         hasPassword: Boolean(user.passwordHash),
         canSetPassword: !user.passwordHash && session.passwordSetupUntil > now(),

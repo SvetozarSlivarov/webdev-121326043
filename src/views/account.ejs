@@ -11,9 +11,17 @@
     <%- include('navigation', { active: 'account' }) %>
     <section class="page-intro">
       <h1>Account</h1>
-      <p>Manage how you sign in to Hall Booking.</p>
+      <p>View your profile and manage how you sign in to Hall Booking.</p>
     </section>
-    <section class="panel account-panel" aria-label="Sign-in settings">
+    <section class="panel account-profile" aria-labelledby="account-profile-title">
+      <h2 id="account-profile-title">Profile</h2>
+      <dl>
+        <dt>Email address</dt>
+        <dd><%= settings.email %></dd>
+      </dl>
+    </section>
+    <section class="panel account-panel" aria-labelledby="account-sign-in-title">
+      <h2 id="account-sign-in-title">Sign-in methods</h2>
       <% if (error) { %>
         <p role="alert"><%= error %></p>
       <% } %>

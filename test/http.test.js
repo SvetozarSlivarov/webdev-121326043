@@ -73,6 +73,30 @@ test('AC-1 AC-2 AC-14 AC-15 the signed-in catalog reaches details and availabili
   assert.equal(slots[0].startAt, '2027-01-15T06:00:00.000Z');
 });
 
+test('AC-1 the account page shows only the signed-in user email', async (t) => {
+  const base = await start(t);
+  const guest = await fetch(`${base}/account`, { redirect: 'manual' });
+  assert.equal(guest.headers.get('location'), '/login');
+
+  const password = 'example password only';
+  const registration = await credentials(base, 'register', password);
+  const other = await fetch(`${base}/register`, {
+    method: 'POST',
+    redirect: 'manual',
+    body: new URLSearchParams({ email: 'other@example.test', password }),
+  });
+  assert.equal(registration.status, 303);
+  assert.equal(other.status, 303);
+
+  const page = await fetch(`${base}/account?email=other%40example.test`, {
+    headers: { cookie: registration.headers.get('set-cookie').split(';')[0] },
+  });
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<dd>demo@example\.test<\/dd>/);
+  assert.doesNotMatch(html, /other@example\.test|example password only/);
+});
+
 test('AC-16 catalog HTTP errors map validation to 400 and a missing hall to 404', async (t) => {
   const base = await start(t);
   const registration = await credentials(base, 'register', 'example password only');
