@@ -28,8 +28,8 @@ function validArguments(schema, args) {
   });
 }
 
-function runBookingTool(tool, args, services, sessionToken) {
-  const userId = services?.accounts.getUserId(sessionToken);
+async function runBookingTool(tool, args, services, sessionToken) {
+  const userId = await services?.accounts.getUserId(sessionToken);
   if (!userId) return failure('unauthenticated', 'Sign in with a valid Hall Booking session.');
   if (!validArguments(tool.inputSchema, args)) return failure('invalid', 'Invalid tool arguments.');
   if (tool.name === 'list_available_halls') {

@@ -38,7 +38,7 @@
 
 `Hall` ↔ `Equipment` е връзка много към много чрез `HallEquipment`. Една зала може да има проектор и бяла дъска, а един вид оборудване може да присъства в няколко зали.
 
-Две потвърдени резервации за една зала се застъпват, когато `existing.startAt < requested.endAt && requested.startAt < existing.endAt`. Интервалите са полуотворени `[startAt, endAt)`. Резервация от 10:00 до 11:00 допуска следваща от 11:00. Отменените резервации освобождават интервала. Миграция `004_booking_conflicts.sql` налага правилото с `BEFORE INSERT` и `BEFORE UPDATE` тригери. Създаването започва с `BEGIN IMMEDIATE`. При застъпване тригерът прекратява записа и HTTP връща `409`.
+Две потвърдени резервации за една зала се застъпват, когато `existing.startAt < requested.endAt && requested.startAt < existing.endAt`. Интервалите са полуотворени `[startAt, endAt)`. Резервация от 10:00 до 11:00 допуска следваща от 11:00. Отменените резервации освобождават интервала. В PostgreSQL ограничението `bookings_no_overlap` в `src/data/postgres-migrations/001_schema.sql` спира застъпващите се потвърдени интервали дори при едновременни записи. Локалният SQLite налага същото правило с тригери и `BEGIN IMMEDIATE`. При застъпване HTTP връща `409`.
 
 ## The model feature
 
@@ -56,7 +56,7 @@
 
 ## MCP tools
 
-Таблицата описва проектните инструменти за резервации. MCP адаптерът получава обикновена потребителска сесия от `HALL_SESSION_TOKEN` и я проверява чрез същата услуга и SQLite база като HTTP. Идентификаторът на потребителя идва от сесията. `find_lecture` и `list_lectures` работят без сесия.
+Таблицата описва проектните инструменти за резервации. MCP адаптерът получава обикновена потребителска сесия от `HALL_SESSION_TOKEN` и я проверява чрез същата услуга и конфигурирана база като HTTP. Идентификаторът на потребителя идва от сесията. `find_lecture` и `list_lectures` работят без сесия.
 
 | Tool | What it does | Who may call it |
 | --- | --- | --- |
@@ -72,11 +72,11 @@
 
 ## Architecture
 
-Стек: Node.js 22, Express, EJS, SQLite и `node:test`. Един процес обслужва страниците и HTTP API. SQLite пази данните във файл върху постоянен том при deployment с една инстанция. Използва се вграденият `node:sqlite`. Наличният Node.js шаблон дава runtime, проверки и stdio MCP сървър за лекции. Курсовият CI има Node.js път за тестове и покритие.
+Стек: Node.js 22, Express, EJS, PostgreSQL на Render, SQLite за локална работа и `node:test`. Един процес обслужва страниците и HTTP API. Render изисква `DATABASE_URL` и пази данните извън контейнера. При локално стартиране без `DATABASE_URL` се използва SQLite.
 
-Каталог: `src/public/catalog.js` заявява `GET /api/halls/1/availability?date=2027-01-15`. `src/app.js` проверява сесията, а `src/routes/catalog.js` извиква `getAvailability` в `src/services/catalog.js`. Услугата построява слотовете по местно време и прилага правилото за застъпване върху потвърдените резервации, прочетени от SQLite чрез `src/data/catalog.js`. Номерираните миграции са в `src/data/migrations/`.
+Каталог: `src/public/catalog.js` заявява `GET /api/halls/1/availability?date=2027-01-15`. `src/app.js` проверява сесията, а `src/routes/catalog.js` извиква `getAvailability` в `src/services/catalog.js`. Услугата построява слотовете по местно време и прилага правилото за застъпване върху записите от `src/data/catalog.js`. Номерираните PostgreSQL миграции са в `src/data/postgres-migrations/`.
 
-Път на `POST /api/bookings`: `src/app.js` извлича потребителя от сесията. `src/routes/bookings.js` преобразува резултата до HTTP статус. `src/services/bookings.js` валидира интервала и проверява собствеността при отмяна. `src/data/bookings.js` извършва транзакцията в SQLite. `mcp-server/booking-tools.js` подава удостоверения потребител към същата услуга. Сървърът за лекции зарежда `lectures.json` в самия адаптер.
+Път на `POST /api/bookings`: `src/app.js` извлича потребителя от сесията. `src/routes/bookings.js` преобразува резултата до HTTP статус. `src/services/bookings.js` валидира интервала и проверява собствеността при отмяна. `src/data/bookings.js` извършва транзакцията. `mcp-server/booking-tools.js` подава удостоверения потребител към същата услуга. Сървърът за лекции зарежда `lectures.json` в самия адаптер.
 
 ## Acceptance criteria
 
@@ -122,4 +122,4 @@
 
 Проверено за Exercise 1: `npm run mcp` стартира сървъра за лекции, а `node mcp-server/check.mjs -- node mcp-server/server.js` минава 12/12 проверки за JSON-RPC и инструментите `find_lecture` и `list_lectures`.
 
-Каталог и резервации: проверени са SQLite миграциите, REST и MCP върху една и съща база, паралелните записи и основният браузърен сценарий. Моделът и Google са тествани с контролирани отговори. Реална заявка към модела и реален Google вход не са проверени. `liveUrl` остава празен.
+Каталог и резервации: проверени са SQLite миграциите, REST и MCP върху една и съща база, паралелните записи и основният браузърен сценарий. Локален тест с PostgreSQL 17 потвърди миграциите, конфликта при паралелен запис и запазването на резервациите след рестарт на приложението. Преминаването на публичната услуга към Neon предстои. Моделът и Google са тествани с контролирани отговори.

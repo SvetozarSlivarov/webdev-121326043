@@ -39,9 +39,9 @@ function dailySlots(date, now) {
   return slots;
 }
 
-function availableSlots(repository, hallId, slots) {
+async function availableSlots(repository, hallId, slots) {
   if (!slots.length) return [];
-  const bookings = repository.confirmedBookings(hallId, slots[0].startAt, slots.at(-1).endAt);
+  const bookings = await repository.confirmedBookings(hallId, slots[0].startAt, slots.at(-1).endAt);
   return slots.filter(slot => !bookings.some(booking =>
     booking.startAt < slot.endAt && slot.startAt < booking.endAt));
 }
@@ -53,7 +53,7 @@ const notFound = { ok: false, code: 'not_found', message: 'Hall not found.' };
 function createCatalogService(repository, now = Date.now) {
   return {
     listEquipment: () => repository.listEquipment(),
-    listHalls({ minCapacity, equipment, date, startAt, endAt }) {
+    async listHalls({ minCapacity, equipment, date, startAt, endAt }) {
       if (minCapacity !== undefined && !positiveInteger(minCapacity)) {
         return invalid('Minimum capacity must be a positive whole number.');
       }
@@ -78,23 +78,24 @@ function createCatalogService(repository, now = Date.now) {
         slots = [{ startAt: start, endAt: end }];
       }
 
-      const halls = repository.listHalls(Number(minCapacity ?? 1)).filter(hall =>
-        equipmentIds.every(id => hall.equipment.some(item => item.id === Number(id)))
-        && (slots === undefined || availableSlots(repository, hall.id, slots).length > 0));
-      return success({ halls, equipment: repository.listEquipment() });
+      const halls = (await repository.listHalls(Number(minCapacity ?? 1))).filter(hall =>
+        equipmentIds.every(id => hall.equipment.some(item => item.id === Number(id))));
+      const available = slots === undefined ? halls : (await Promise.all(halls.map(async hall =>
+        (await availableSlots(repository, hall.id, slots)).length ? hall : null))).filter(Boolean);
+      return success({ halls: available, equipment: await repository.listEquipment() });
     },
 
-    getHall(id) {
+    async getHall(id) {
       if (!positiveInteger(id)) return invalid('Hall ID must be a positive whole number.');
-      const hall = repository.getHall(Number(id));
+      const hall = await repository.getHall(Number(id));
       return hall ? success(hall) : notFound;
     },
 
-    getAvailability(id, date) {
+    async getAvailability(id, date) {
       if (!isDate(date)) return invalid('Use a valid YYYY-MM-DD date.');
-      const result = this.getHall(id);
+      const result = await this.getHall(id);
       if (!result.ok) return result;
-      const slots = availableSlots(repository, result.value.id, dailySlots(date, now()));
+      const slots = await availableSlots(repository, result.value.id, dailySlots(date, now()));
       return success({
         date,
         timeZone,

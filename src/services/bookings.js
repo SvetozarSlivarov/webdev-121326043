@@ -8,28 +8,28 @@ const serialize = ({ startAt, endAt, ...booking }) => ({
 
 function createBookingService(repository, now = Date.now) {
   return {
-    createBooking(userId, { hallId, startAt, endAt }) {
+    async createBooking(userId, { hallId, startAt, endAt }) {
       if (!userId) return unauthenticated();
       const start = parseInstant(startAt);
       const end = parseInstant(endAt);
       if (!positiveInteger(String(hallId)) || !(start > now() && end > start)) {
         return fail('invalid', 'Choose a hall and a future interval with an end after its start.');
       }
-      const result = repository.create(Number(hallId), userId, start, end);
+      const result = await repository.create(Number(hallId), userId, start, end);
       if (result.code === 'not_found') return fail('not_found', 'Hall not found.');
       if (result.code === 'conflict') return fail('conflict', 'This hall is already booked for that time.');
       return { ok: true, value: serialize(result.value) };
     },
-    listMyBookings(userId) {
+    async listMyBookings(userId) {
       if (!userId) return unauthenticated();
-      return { ok: true, value: repository.list(userId).map(serialize) };
+      return { ok: true, value: (await repository.list(userId)).map(serialize) };
     },
-    cancelBooking(userId, id) {
+    async cancelBooking(userId, id) {
       if (!userId) return unauthenticated();
       if (!positiveInteger(String(id))) return fail('invalid', 'Invalid booking ID.');
-      const booking = repository.find(Number(id));
+      const booking = await repository.find(Number(id));
       if (!booking || booking.userId !== userId) return fail('not_found', 'Booking not found.');
-      const cancelled = repository.cancel(booking.id, userId, now());
+      const cancelled = await repository.cancel(booking.id, userId, now());
       if (!cancelled) return fail('conflict', 'Only a future confirmed booking can be cancelled.');
       return { ok: true, value: serialize(cancelled) };
     },

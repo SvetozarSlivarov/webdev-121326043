@@ -53,7 +53,7 @@ const tools = [
   ...bookingTools,
 ];
 
-function handle(msg) {
+async function handle(msg) {
   if (msg.method === 'initialize') {
     return {
       jsonrpc: '2.0',
@@ -111,9 +111,9 @@ function handle(msg) {
       try {
         if (sessionToken && !services) {
           const { openApplication } = require('../src/application');
-          services = openApplication(process.env.DATABASE_PATH ?? 'hall-booking.sqlite');
+          services = await openApplication();
         }
-        const result = runBookingTool(tool, args, services, sessionToken);
+        const result = await runBookingTool(tool, args, services, sessionToken);
         const content = result.ok ? result.value : { code: result.code, message: result.message };
         return textResult(msg.id, JSON.stringify(content), !result.ok);
       } catch {
@@ -140,9 +140,9 @@ function handle(msg) {
 }
 
 const lines = readline.createInterface({ input: process.stdin });
-lines.on('close', () => services?.close());
+let pending = Promise.resolve();
 
-lines.on('line', (line) => {
+async function processLine(line) {
   let message;
   try {
     message = JSON.parse(line);
@@ -160,11 +160,16 @@ lines.on('line', (line) => {
     return;
   }
   try {
-    const reply = handle(message);
+    const reply = await handle(message);
     if (reply) send(reply);
   } catch {
     if (message.id !== undefined) {
       send({ jsonrpc: '2.0', id: message.id, error: { code: -32603, message: 'Internal error' } });
     }
   }
+}
+
+lines.on('line', line => { pending = pending.then(() => processLine(line)); });
+lines.on('close', () => {
+  pending.then(() => services?.close()).catch(() => { process.exitCode = 1; });
 });

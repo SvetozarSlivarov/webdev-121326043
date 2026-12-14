@@ -8,6 +8,7 @@ Hall Booking lets students and lecturers find halls and manage their own reserva
 ## Commands
 - Install and start with `npm ci` and `npm start`.
 - Automated tests including HTTP and MCP — `npm test`.
+- PostgreSQL integration test — set `TEST_POSTGRES_URL` to a dedicated test database, then run `node --experimental-sqlite --test test/postgres.test.js`.
 - CI coverage gates — `npm run coverage`.
 - Browser audit with installed Chrome — `node --experimental-sqlite scripts/check-browser.js`.
 - Local production and migration smoke test — `node --experimental-sqlite scripts/check-production.js`.
@@ -16,7 +17,7 @@ Hall Booking lets students and lecturers find halls and manage their own reserva
 - MCP server — `npm run --silent mcp`.
 
 ## Conventions
-Use English for code and identifiers. The application uses `src/routes/`, `src/services/` and `src/data/`. Services return domain outcomes. HTTP routes map those outcomes to status codes and readable messages. SQLite migrations run in order from `src/data/migrations/`.
+Use English for code and identifiers. The application uses `src/routes/`, `src/services/` and `src/data/`. Services return domain outcomes. HTTP routes map those outcomes to status codes and readable messages. Render requires `DATABASE_URL` and runs numbered migrations from `src/data/postgres-migrations/`. Local SQLite uses `src/data/migrations/`.
 
 ## Layers
 The booking application has two entry points:

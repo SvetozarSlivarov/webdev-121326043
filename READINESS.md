@@ -4,7 +4,7 @@
 
 The [public Render Free deployment](https://webdev-121326043.onrender.com) is recorded in `course.json`. The course checker verified HTTPS, HTTP 200 on `/health`, and an HTML page with a valid title.
 
-The `Dockerfile` runs one Node.js 22 instance as a non-root user. This public demo uses ephemeral SQLite storage on Render Free. Accounts and bookings can be lost when the service restarts, spins down, or redeploys. A deployment that preserves data needs a writable persistent volume at `/data`.
+The deployed demo still uses ephemeral SQLite. Connect a fresh Neon database through `DATABASE_URL` in Render before deploying the PostgreSQL build. The new build requires that variable on Render and applies PostgreSQL migrations at startup. After deployment, create a test booking, redeploy again, and verify that the same account and booking remain available.
 
 ```sh
 docker build -t hall-booking .
@@ -18,7 +18,9 @@ How I checked. `node --experimental-sqlite scripts/check-production.js` started 
 | Variable | Purpose |
 | --- | --- |
 | `NODE_ENV`, `PORT` | Production mode and listen port |
-| `DATABASE_PATH` | SQLite file path on the persistent volume |
+| `DATABASE_URL` | PostgreSQL connection string for the hosted service. Store it in Render Environment. |
+| `DATABASE_PATH` | Optional SQLite path for local runs without PostgreSQL |
+| `TEST_POSTGRES_URL` | Connection to a dedicated integration-test database |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Google sign-in configuration. The HTTPS redirect URI ends with `/auth/google/callback`. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional server-side model credentials and an optional model override |
 | `HALL_SESSION_TOKEN` | Ordinary user session for a local MCP process. Only that process needs the token. |
@@ -41,7 +43,7 @@ Tested hashed passwords, expired sessions, Google token claims and signature wit
 
 ## Known gaps
 
-1. The public demo uses ephemeral SQLite. Persistent hosting and a public booking flow test remain open. The local Docker engine was unavailable when the image build was attempted.
+1. The public demo still uses ephemeral SQLite. The PostgreSQL 17 integration test verified migration replay, concurrent booking protection, persistence after restarting the app, and MCP/REST parity. Connecting Neon and verifying a public redeploy remain open.
 2. Google and Gemini require a live environment smoke test. Automated tests use controlled responses.
 3. The course resource page and `PROJECT_BRIEF.md` were unavailable. The requirements comparison uses the course template, checked-in specification, CI and exercise checks.
 4. The UI audit covers Chrome and the main scenario. Labels were checked through the accessibility tree. A manual screen-reader session and testing on physical phones remain outside this audit. Exercise 5 still needs the actual peer review and test-first finding history.
@@ -54,4 +56,4 @@ The standard paid Gemini 3.8 Flash list rates on 2026-12-12 were $0.75 per milli
 
 ## MCP
 
-`npm run --silent mcp` runs the stdio server. The lecture tools need no user session. Each project tool validates the ordinary Hall Booking session supplied through `HALL_SESSION_TOKEN` against the same SQLite database as REST. A caller may find halls, create a booking for their current user and list only that user's bookings. Availability parity and a REST-created booking that conflicts through MCP were tested on the same database.
+`npm run --silent mcp` runs the stdio server. The lecture tools need no user session. Each project tool validates the ordinary Hall Booking session supplied through `HALL_SESSION_TOKEN` against the same configured database as REST. A caller may find halls, create a booking for their current user and list only that user's bookings. Availability parity and a REST-created booking that conflicts through MCP were tested on the same database.

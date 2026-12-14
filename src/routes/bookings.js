@@ -9,11 +9,11 @@ function createBookingRouter(service) {
       ? response.status(status).json(result.value)
       : response.status(codes[result.code]).json({ error: result.message });
   }
-  router.get('/', (request, response) => send(response, service.listMyBookings(request.userId)));
-  router.post('/', (request, response) =>
-    send(response, service.createBooking(request.userId, request.body ?? {}), 201));
-  router.post('/:id/cancel', (request, response) =>
-    send(response, service.cancelBooking(request.userId, request.params.id)));
+  router.get('/', async (request, response) => send(response, await service.listMyBookings(request.userId)));
+  router.post('/', async (request, response) =>
+    send(response, await service.createBooking(request.userId, request.body ?? {}), 201));
+  router.post('/:id/cancel', async (request, response) =>
+    send(response, await service.cancelBooking(request.userId, request.params.id)));
   return router;
 }
 

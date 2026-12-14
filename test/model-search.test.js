@@ -86,7 +86,7 @@ test('AC-11 timeout aborts the fake client and manual catalog remains available'
   assert.equal(result.mode, 'manual');
   assert.match(result.message, /manual filters/);
   assert.equal(observedSignal.aborted, true);
-  assert.equal(catalog.listHalls({ minCapacity: '30' }).value.halls.length, 1);
+  assert.equal((await catalog.listHalls({ minCapacity: '30' })).value.halls.length, 1);
   assert.equal(bookingCount(), 0);
 });
 

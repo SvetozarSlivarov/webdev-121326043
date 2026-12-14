@@ -19,13 +19,13 @@ test('AC-1 registers a hashed password and issues a new session at sign-in', asy
   assert.ok((await accounts.register('user@example.test', password)).error);
   const login = await accounts.login('user@example.test', password);
   assert.notEqual(login.token, registration.token);
-  assert.equal(accounts.getUserId(login.token), user.id);
-  accounts.logout(login.token);
-  accounts.logout();
-  assert.equal(accounts.getUserId(login.token), undefined);
+  assert.equal(await accounts.getUserId(login.token), user.id);
+  await accounts.logout(login.token);
+  await accounts.logout();
+  assert.equal(await accounts.getUserId(login.token), undefined);
   now += registration.maxAge;
-  assert.equal(accounts.getUserId(registration.token), undefined);
-  assert.equal(accounts.getUserId(), undefined);
+  assert.equal(await accounts.getUserId(registration.token), undefined);
+  assert.equal(await accounts.getUserId(), undefined);
 });
 
 test('AC-2 rejects incorrect and missing credentials without creating a session', async t => {

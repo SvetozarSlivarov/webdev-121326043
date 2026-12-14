@@ -7,15 +7,15 @@ const { createBookingRouter } = require('./routes/bookings');
 
 function createApp(db, { now = Date.now, secureCookies = false, google = null, publicOrigin, modelClient = null } = {}) {
   const app = express();
-  const { accounts, catalog, bookings } = createServices(db, now);
+  const { accounts, catalog, bookings, checkDatabase } = createServices(db, now);
   const modelSearch = createModelSearch({ client: modelClient, catalog, now });
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
   const readCookie = (request, name) =>
     request.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})(?:;|$)`))?.[1];
   const readToken = request => readCookie(request, 'hall_session');
   const readGoogleToken = request => readCookie(request, 'hall_oidc');
-  const setSession = (request, response, result) => {
-    accounts.logout(readToken(request));
+  const setSession = async (request, response, result) => {
+    await accounts.logout(readToken(request));
     response.cookie('hall_session', result.token, { ...cookie, maxAge: result.maxAge });
   };
 
@@ -27,7 +27,7 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
   app.use('/assets', express.static(join(__dirname, 'public')));
   app.use(express.urlencoded({ extended: false, limit: '8kb' }));
   app.use(express.json({ limit: '8kb' }));
-  app.use((request, response, next) => {
+  app.use(async (request, response, next) => {
     response.set('Cache-Control', 'no-store');
     if (request.method === 'POST') {
       const fetchSite = request.get('Sec-Fetch-Site');
@@ -37,7 +37,7 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
         return response.sendStatus(403);
       }
     }
-    request.userId = accounts.getUserId(readToken(request));
+    request.userId = await accounts.getUserId(readToken(request));
     return next();
   });
 
@@ -50,7 +50,7 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
         if (result.error) {
           return response.status(action === 'login' ? 401 : 400).render('auth', { action, error: result.error });
         }
-        setSession(request, response, result);
+        await setSession(request, response, result);
         return response.redirect(303, '/halls');
       } catch (error) {
         return next(error);
@@ -84,19 +84,19 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
       });
       if (result.error) return response.status(400).render('message', { message: result.error });
       if (result.mode) return response.redirect(303, '/account');
-      setSession(request, response, result);
+      await setSession(request, response, result);
       return response.redirect(303, '/halls');
     } catch (error) {
       return next(error);
     }
   });
-  app.get('/account', (request, response) => {
-    const settings = accounts.settings(readToken(request));
+  app.get('/account', async (request, response) => {
+    const settings = await accounts.settings(readToken(request));
     if (!settings) return response.redirect('/login');
     return response.render('account', { settings, error: '' });
   });
   app.post('/account/password', async (request, response, next) => {
-    const settings = accounts.settings(readToken(request));
+    const settings = await accounts.settings(readToken(request));
     if (!settings) return response.redirect('/login');
     try {
       const result = await accounts.setPassword(readToken(request), request.body?.password);
@@ -107,13 +107,20 @@ function createApp(db, { now = Date.now, secureCookies = false, google = null, p
     }
   });
 
-  app.post('/logout', (request, response) => {
-    accounts.logout(readToken(request));
+  app.post('/logout', async (request, response) => {
+    await accounts.logout(readToken(request));
     response.clearCookie('hall_session', cookie);
     response.redirect(303, '/login');
   });
   app.get('/', (request, response) => response.redirect('/halls'));
-  app.get('/health', (request, response) => response.json({ status: 'ok' }));
+  app.get('/health', async (request, response) => {
+    try {
+      await checkDatabase();
+      return response.json({ status: 'ok' });
+    } catch {
+      return response.status(503).json({ status: 'unavailable' });
+    }
+  });
   app.use('/api/halls', (request, response, next) => {
     if (!request.userId) {
       return response.status(401).json({ error: 'Sign in to view the hall catalog.' });

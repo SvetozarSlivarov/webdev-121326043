@@ -47,7 +47,7 @@ function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 3000 }
     }
     if (!client) return manual('Search by description is unavailable. Use the manual filters below.');
 
-    const equipmentIds = new Map(catalog.listEquipment().map(({ id, name }) => [name, id]));
+    const equipmentIds = new Map((await catalog.listEquipment()).map(({ id, name }) => [name, id]));
     const referenceDate = localDate.format(now());
     let criteria;
     try {
@@ -62,14 +62,14 @@ function createModelSearch({ client, catalog, now = Date.now, timeoutMs = 3000 }
     }
 
     const equipment = [...new Set(criteria.equipment)].map(name => String(equipmentIds.get(name)));
-    const { value: { halls } } = catalog.listHalls({ minCapacity: String(criteria.minCapacity), equipment });
-    const matches = halls.flatMap(hall => {
-      const { value } = catalog.getAvailability(String(hall.id), criteria.date);
+    const { value: { halls } } = await catalog.listHalls({ minCapacity: String(criteria.minCapacity), equipment });
+    const matches = (await Promise.all(halls.map(async hall => {
+      const { value } = await catalog.getAvailability(String(hall.id), criteria.date);
       if (!value) return [];
       const slots = value.slots.filter(slot =>
         localMinute(slot.startAt) >= criteria.startMinute && localMinute(slot.endAt) <= criteria.endMinute);
       return slots.length ? [{ hall, slots }] : [];
-    }).sort((a, b) => a.hall.capacity - b.hall.capacity || a.hall.id - b.hall.id);
+    }))).flat().sort((a, b) => a.hall.capacity - b.hall.capacity || a.hall.id - b.hall.id);
 
     return { mode: 'results', criteria: { ...criteria, equipment: [...new Set(criteria.equipment)] }, matches };
   };

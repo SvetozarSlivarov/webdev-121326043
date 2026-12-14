@@ -31,7 +31,7 @@ test('AC-3 matching email requires explicit linking; Google sub and password the
   const { db, accounts, begin } = setup(t);
   const google = fakeGoogle(identity);
   const { token } = await accounts.register(identity.email, password);
-  const userId = accounts.getUserId(token);
+  const userId = await accounts.getUserId(token);
   assert.ok((await accounts.finishGoogle(await begin('login', undefined, google))).error);
   assert.equal(db.prepare('SELECT count(*) AS n FROM external_identities').get().n, 0);
   assert.ok((await accounts.beginGoogle('link', undefined, google)).error);
@@ -42,8 +42,8 @@ test('AC-3 matching email requires explicit linking; Google sub and password the
   assert.ok((await accounts.finishGoogle(attempt)).error);
   const changedEmail = fakeGoogle({ ...identity, email: 'new@example.test' });
   const login = await accounts.finishGoogle(await begin('login', undefined, changedEmail));
-  assert.equal(accounts.getUserId(login.token), userId);
-  assert.equal(accounts.getUserId((await accounts.login(identity.email, password)).token), userId);
+  assert.equal(await accounts.getUserId(login.token), userId);
+  assert.equal(await accounts.getUserId((await accounts.login(identity.email, password)).token), userId);
   assert.equal(db.prepare('SELECT count(*) AS n FROM users').get().n, 1);
   assert.equal(db.prepare('SELECT count(*) AS n FROM external_identities').get().n, 1);
 });
@@ -59,7 +59,7 @@ test('AC-3 rejects unverified email, links only the current account and requires
   assert.ok((await accounts.setPassword(token, password)).error);
   assert.equal((await accounts.finishGoogle(await begin('password', token, google))).mode, 'password');
   assert.equal((await accounts.setPassword(token, password)).ok, true);
-  assert.equal(accounts.getUserId((await accounts.login(identity.email, password)).token), accounts.getUserId(token));
+  assert.equal(await accounts.getUserId((await accounts.login(identity.email, password)).token), await accounts.getUserId(token));
   assert.ok((await accounts.setPassword(token, password)).error);
 });
 
@@ -126,12 +126,13 @@ test('AC-3 Google adapter validates the signature, claims and nonce without cont
 });
 
 test('AC-3 rejects invalid callbacks, duplicate links and expired password setup', async t => {
-  let clock = Date.now();
-  const { accounts, begin } = setup(t, () => clock);
+  const clock = Date.now();
+  let validClockReads = Infinity;
+  const { accounts, begin } = setup(t, () => validClockReads-- > 0 ? clock : clock + 6 * 60 * 1000);
   const local = await accounts.register(identity.email, password);
   const google = fakeGoogle(identity);
-  assert.equal(accounts.settings(), null);
-  assert.equal(accounts.settings('0'.repeat(64)), null);
+  assert.equal(await accounts.settings(), null);
+  assert.equal(await accounts.settings('0'.repeat(64)), null);
   assert.ok((await accounts.login(identity.email, '')).error);
   assert.ok((await accounts.login(identity.email)).error);
   assert.ok((await accounts.login(identity.email, 'x'.repeat(129))).error);
@@ -152,13 +153,12 @@ test('AC-3 rejects invalid callbacks, duplicate links and expired password setup
   const missingIdentity = fakeGoogle({ ...identity, subject: 'unknown' });
   assert.ok((await accounts.finishGoogle(await begin('password', local.token, missingIdentity))).error);
   const race = accounts.beginGoogle('link', local.token, google, undefined, password);
-  accounts.logout(local.token);
+  await accounts.logout(local.token);
   assert.ok((await race).error);
 
   const providerOnly = fakeGoogle({ ...identity, subject: 'provider-only', email: 'provider@example.test' });
   const account = await accounts.finishGoogle(await begin('login', undefined, providerOnly));
   assert.equal((await accounts.finishGoogle(await begin('password', account.token, providerOnly))).mode, 'password');
-  const setupPassword = accounts.setPassword(account.token, password);
-  clock += 6 * 60 * 1000;
-  assert.ok((await setupPassword).error);
+  validClockReads = 2; // The session expires between the settings check and the write transaction.
+  assert.ok((await accounts.setPassword(account.token, password)).error);
 });

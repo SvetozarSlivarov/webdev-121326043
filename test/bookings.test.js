@@ -19,14 +19,14 @@ function setup(t, filename = ':memory:') {
   return { db, bookings: createBookingService(createBookingRepository(db), () => now) };
 }
 
-test('AC-5 creates one confirmed booking visible to its owner', t => {
+test('AC-5 creates one confirmed booking visible to its owner', async t => {
   const { db, bookings } = setup(t);
-  const result = bookings.createBooking(1, interval);
+  const result = await bookings.createBooking(1, interval);
   assert.equal(result.value.status, 'confirmed');
-  assert.equal(bookings.listMyBookings(1).value[0].id, result.value.id);
-  assert.deepEqual(bookings.listMyBookings(2).value, []);
+  assert.equal((await bookings.listMyBookings(1)).value[0].id, result.value.id);
+  assert.deepEqual((await bookings.listMyBookings(2)).value, []);
   assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 1);
-  assert.equal(bookings.createBooking(1, { ...interval, hallId: 99 }).code, 'not_found');
+  assert.equal((await bookings.createBooking(1, { ...interval, hallId: 99 })).code, 'not_found');
 });
 
 test('AC-6 simultaneous writers on separate connections produce one booking and one conflict', async t => {
@@ -44,11 +44,13 @@ test('AC-6 simultaneous writers on separate connections produce one booking and 
     const service = createBookingService(createBookingRepository(db), () => workerData.now);
     parentPort.postMessage('ready');
     Atomics.wait(workerData.gate, 0, 0, 10000);
+    (async () => {
     try {
-      parentPort.postMessage(service.createBooking(workerData.userId, workerData.interval));
+      parentPort.postMessage(await service.createBooking(workerData.userId, workerData.interval));
     } finally {
       db.close();
     }
+    })();
   `;
   const writers = [1, 2].map(userId => new Worker(source, {
     eval: true,
@@ -71,39 +73,39 @@ test('AC-6 simultaneous writers on separate connections produce one booking and 
   assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 1);
 });
 
-test('AC-7 allows adjacent intervals and rejects an overlapping direct update', t => {
+test('AC-7 allows adjacent intervals and rejects an overlapping direct update', async t => {
   const { db, bookings } = setup(t);
-  const first = bookings.createBooking(1, interval).value;
-  const second = bookings.createBooking(2, {
+  const first = (await bookings.createBooking(1, interval)).value;
+  const second = (await bookings.createBooking(2, {
     ...interval, startAt: interval.endAt, endAt: '2027-01-15T12:00:00+02:00',
-  }).value;
+  })).value;
   assert.equal(first.endAt, second.startAt);
   assert.throws(() => db.prepare('UPDATE bookings SET start_at = ? WHERE id = ?')
     .run(Date.parse(first.startAt), second.id), /booking_overlap/);
 });
 
-test('AC-8 rejects invalid intervals without writing a booking', t => {
+test('AC-8 rejects invalid intervals without writing a booking', async t => {
   const { db, bookings } = setup(t);
-  assert.equal(bookings.createBooking(1, { ...interval, endAt: interval.startAt }).code, 'invalid');
+  assert.equal((await bookings.createBooking(1, { ...interval, endAt: interval.startAt })).code, 'invalid');
   assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 0);
 });
 
-test('AC-9 only the owner can cancel, and cancellation frees the interval', t => {
+test('AC-9 only the owner can cancel, and cancellation frees the interval', async t => {
   const { bookings } = setup(t);
-  const { id } = bookings.createBooking(1, interval).value;
-  assert.equal(bookings.cancelBooking(2, id).code, 'not_found');
-  assert.equal(bookings.cancelBooking(1, 999).code, 'not_found');
-  assert.equal(bookings.cancelBooking(1, 'invalid').code, 'invalid');
-  assert.equal(bookings.listMyBookings(1).value[0].status, 'confirmed');
-  assert.equal(bookings.cancelBooking(1, id).value.status, 'cancelled');
-  assert.equal(bookings.cancelBooking(1, id).code, 'conflict');
-  assert.equal(bookings.createBooking(2, interval).ok, true);
+  const { id } = (await bookings.createBooking(1, interval)).value;
+  assert.equal((await bookings.cancelBooking(2, id)).code, 'not_found');
+  assert.equal((await bookings.cancelBooking(1, 999)).code, 'not_found');
+  assert.equal((await bookings.cancelBooking(1, 'invalid')).code, 'invalid');
+  assert.equal((await bookings.listMyBookings(1)).value[0].status, 'confirmed');
+  assert.equal((await bookings.cancelBooking(1, id)).value.status, 'cancelled');
+  assert.equal((await bookings.cancelBooking(1, id)).code, 'conflict');
+  assert.equal((await bookings.createBooking(2, interval)).ok, true);
 });
 
-test('AC-17 requests without a session cannot create, list or cancel bookings', t => {
+test('AC-17 requests without a session cannot create, list or cancel bookings', async t => {
   const { bookings } = setup(t);
-  assert.equal(bookings.createBooking(undefined, interval).code, 'unauthenticated');
-  assert.equal(bookings.listMyBookings(undefined).code, 'unauthenticated');
-  assert.equal(bookings.cancelBooking(undefined, 1).code, 'unauthenticated');
-  assert.deepEqual(bookings.listMyBookings(1).value, []);
+  assert.equal((await bookings.createBooking(undefined, interval)).code, 'unauthenticated');
+  assert.equal((await bookings.listMyBookings(undefined)).code, 'unauthenticated');
+  assert.equal((await bookings.cancelBooking(undefined, 1)).code, 'unauthenticated');
+  assert.deepEqual((await bookings.listMyBookings(1)).value, []);
 });

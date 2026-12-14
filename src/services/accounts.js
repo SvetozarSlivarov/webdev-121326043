@@ -24,9 +24,9 @@ async function matchesPassword(user, password) {
 }
 
 function createAccountService(repository, now = Date.now) {
-  function signIn(userId) {
+  async function signIn(userId) {
     const token = newToken();
-    repository.createSession(sessionHash(token), userId, now() + sessionLifetime);
+    await repository.createSession(sessionHash(token), userId, now() + sessionLifetime);
     return { token, maxAge: sessionLifetime };
   }
 
@@ -36,28 +36,28 @@ function createAccountService(repository, now = Date.now) {
       if (!emailFormat.test(email) || email.length > 254 || !validPassword(password)) {
         return { error: 'Use a valid email and a password of 12 to 128 characters.' };
       }
-      const user = repository.createUser(email, await hashPassword(password));
+      const user = await repository.createUser(email, await hashPassword(password));
       return user ? signIn(user.id) : { error: 'Could not register with those details.' };
     },
     async login(rawEmail, password) {
       const error = { error: 'Invalid email or password.' };
       if (typeof rawEmail !== 'string') return error;
-      const user = repository.findUser(rawEmail.trim().toLowerCase());
+      const user = await repository.findUser(rawEmail.trim().toLowerCase());
       return await matchesPassword(user, password) ? signIn(user.id) : error;
     },
-    getUserId(token) {
-      return isToken(token) ? repository.findSession(sessionHash(token), now())?.userId : undefined;
+    async getUserId(token) {
+      return isToken(token) ? (await repository.findSession(sessionHash(token), now()))?.userId : undefined;
     },
-    logout(token) {
-      if (isToken(token)) repository.deleteSession(sessionHash(token));
+    async logout(token) {
+      if (isToken(token)) await repository.deleteSession(sessionHash(token));
     },
     async beginGoogle(mode, token, provider, previousBrowserToken, password) {
       const hash = isToken(token) ? sessionHash(token) : null;
-      const session = hash && repository.findSession(hash, now());
+      const session = hash && await repository.findSession(hash, now());
       if (mode !== 'login' && !session) {
         return { error: 'Sign in before changing account settings.' };
       }
-      if (mode === 'link' && !await matchesPassword(repository.findUserById(session.userId), password)) {
+      if (mode === 'link' && !await matchesPassword(await repository.findUserById(session.userId), password)) {
         return { error: 'Enter your current password to link Google.' };
       }
       const state = newToken();
@@ -65,10 +65,10 @@ function createAccountService(repository, now = Date.now) {
       const verifier = newToken();
       const browserToken = newToken();
       const maxAge = 10 * 60 * 1000;
-      const saved = repository.atomic(() => {
-        if (mode !== 'login' && !repository.findSession(hash, now())) return false;
-        repository.clearAttempts(now(), isToken(previousBrowserToken) ? sessionHash(previousBrowserToken) : '');
-        repository.saveAttempt(state, sessionHash(browserToken), nonce, verifier, mode, mode === 'login' ? null : hash, now() + maxAge);
+      const saved = await repository.atomic(async () => {
+        if (mode !== 'login' && !await repository.findSession(hash, now())) return false;
+        await repository.clearAttempts(now(), isToken(previousBrowserToken) ? sessionHash(previousBrowserToken) : '');
+        await repository.saveAttempt(state, sessionHash(browserToken), nonce, verifier, mode, mode === 'login' ? null : hash, now() + maxAge);
         return true;
       });
       if (!saved) return { error: 'Sign in before changing account settings.' };
@@ -77,7 +77,7 @@ function createAccountService(repository, now = Date.now) {
     async finishGoogle({ state, code, browserToken, token, provider }) {
       const failure = { error: 'Google sign-in could not be completed. Start again.' };
       if (!isToken(state) || !isToken(browserToken)) return failure;
-      const attempt = repository.consumeAttempt(state, sessionHash(browserToken), now());
+      const attempt = await repository.consumeAttempt(state, sessionHash(browserToken), now());
       if (!attempt || typeof code !== 'string' || !code) return failure;
       if (attempt.sessionHash && (!isToken(token) || sessionHash(token) !== attempt.sessionHash)) return failure;
 
@@ -91,54 +91,54 @@ function createAccountService(repository, now = Date.now) {
       if (identity?.emailVerified !== true || !emailFormat.test(email) || email.length > 254
         || typeof identity.subject !== 'string' || !identity.subject || identity.subject.length > 255) return failure;
 
-      return repository.atomic(() => {
-        const linked = repository.findIdentity('google', identity.subject);
+      return repository.atomic(async () => {
+        const linked = await repository.findIdentity('google', identity.subject);
         if (attempt.mode === 'login') {
           if (linked) return signIn(linked.userId);
-          if (repository.findUser(email)) {
+          const user = await repository.createUser(email, null);
+          if (!user) {
             return { error: 'Sign in to your existing account and choose Link Google in account settings.' };
           }
-          const user = repository.createUser(email, null);
-          repository.linkIdentity('google', identity.subject, user.id);
+          await repository.linkIdentity('google', identity.subject, user.id);
           return signIn(user.id);
         }
 
-        const session = repository.findSession(attempt.sessionHash, now());
+        const session = await repository.findSession(attempt.sessionHash, now());
         if (!session) return failure;
-        const user = repository.findUserById(session.userId);
+        const user = await repository.findUserById(session.userId);
         if (attempt.mode === 'password') {
           if (linked?.userId !== user.id || user.passwordHash) return failure;
-          repository.permitPasswordSetup(now() + 5 * 60 * 1000, attempt.sessionHash);
+          await repository.permitPasswordSetup(now() + 5 * 60 * 1000, attempt.sessionHash);
           return { mode: 'password' };
         }
         if (linked?.userId === user.id) return { mode: 'link' };
-        if (linked || user.email !== email || repository.findUserIdentity('google', user.id)) {
+        if (linked || user.email !== email || await repository.findUserIdentity('google', user.id)) {
           return { error: 'This Google account could not be linked to your current account.' };
         }
-        repository.linkIdentity('google', identity.subject, user.id);
+        await repository.linkIdentity('google', identity.subject, user.id);
         return { mode: 'link' };
       });
     },
-    settings(token) {
-      const session = isToken(token) ? repository.findSession(sessionHash(token), now()) : null;
+    async settings(token) {
+      const session = isToken(token) ? await repository.findSession(sessionHash(token), now()) : null;
       if (!session) return null;
-      const user = repository.findUserById(session.userId);
+      const user = await repository.findUserById(session.userId);
       return {
-        linked: Boolean(repository.findUserIdentity('google', user.id)),
+        linked: Boolean(await repository.findUserIdentity('google', user.id)),
         hasPassword: Boolean(user.passwordHash),
         canSetPassword: !user.passwordHash && session.passwordSetupUntil > now(),
       };
     },
     async setPassword(token, password) {
       if (!validPassword(password)) return { error: 'Use a password of 12 to 128 characters.' };
-      if (!this.settings(token)?.canSetPassword) return { error: 'Confirm your Google account first.' };
+      if (!(await this.settings(token))?.canSetPassword) return { error: 'Confirm your Google account first.' };
       const hash = await hashPassword(password);
-      return repository.atomic(() => {
-        const session = repository.findSession(sessionHash(token), now());
-        if (!session || !(session.passwordSetupUntil > now()) || !repository.setPassword(hash, session.userId)) {
+      return repository.atomic(async () => {
+        const session = await repository.findSession(sessionHash(token), now());
+        if (!session || !(session.passwordSetupUntil > now()) || !await repository.setPassword(hash, session.userId)) {
           return { error: 'Confirm your Google account first.' };
         }
-        repository.permitPasswordSetup(null, sessionHash(token));
+        await repository.permitPasswordSetup(null, sessionHash(token));
         return { ok: true };
       });
     },

@@ -9,7 +9,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 async function verifyStart(database) {
   const child = spawn(process.execPath, ['--experimental-sqlite', 'src/server.js'], {
-    env: { ...process.env, NODE_ENV: 'production', PORT: '0', DATABASE_PATH: database,
+    env: { ...process.env, NODE_ENV: 'production', PORT: '0', DATABASE_PATH: database, DATABASE_URL: '', RENDER: '',
       GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', GOOGLE_REDIRECT_URI: '', GEMINI_API_KEY: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

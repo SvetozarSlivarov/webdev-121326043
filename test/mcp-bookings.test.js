@@ -30,7 +30,9 @@ async function setup(t) {
       jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
     })).join('\n') + '\n';
     const output = spawnSync(process.execPath, ['--experimental-sqlite', require.resolve('../mcp-server/server')], {
-      input, encoding: 'utf8', env: { ...process.env, DATABASE_PATH: database, HALL_SESSION_TOKEN: token ?? '' },
+      input, encoding: 'utf8', env: {
+        ...process.env, DATABASE_URL: '', RENDER: '', DATABASE_PATH: database, HALL_SESSION_TOKEN: token ?? '',
+      },
       timeout: 5000,
     });
     assert.equal(output.status, 0);
@@ -66,7 +68,7 @@ test('AC-12 MCP uses REST services for availability, conflicts and successful bo
     assert.equal(db.prepare('SELECT count(*) AS total FROM bookings').get().total, 1);
     const [created] = call(other, [['create_booking', { ...interval, hallId: 2 }]]);
     assert.equal(created.isError, false);
-    assert.equal(created.value.userId, services.accounts.getUserId(other));
+    assert.equal(created.value.userId, await services.accounts.getUserId(other));
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
@@ -74,8 +76,8 @@ test('AC-12 MCP uses REST services for availability, conflicts and successful bo
 
 test('AC-13 MCP refuses missing or expired sessions and does not expose another user’s bookings', async t => {
   const { db, services, owner, other, interval, call } = await setup(t);
-  const id = services.accounts.getUserId(owner);
-  services.bookings.createBooking(id, { ...interval, hallId: 1 });
+  const id = await services.accounts.getUserId(owner);
+  await services.bookings.createBooking(id, { ...interval, hallId: 1 });
   assert.equal(call(owner, [['list_my_bookings', {}]])[0].value.length, 1);
   assert.deepEqual(call(other, [['list_my_bookings', {}]])[0].value, []);
   const [spoofed] = call(other, [['list_my_bookings', { userId: id }]]);
